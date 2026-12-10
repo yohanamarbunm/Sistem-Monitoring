@@ -59,12 +59,12 @@ export default function FilterBar({ mediaSources = [], onApply, defaultPreset = 
             <Label className="text-xs text-muted-foreground">Media</Label>
             <div className="mt-1.5 max-h-32 overflow-y-auto scrollbar-thin rounded-lg border border-input p-2 space-y-1.5">
               <label className="flex items-center gap-2 text-sm cursor-pointer">
-                <input type="checkbox" checked={mediaIds.length === 0} onChange={() => setMediaIds([])} className="accent-[hsl(var(--primary))]" />
+                <input type="checkbox" checked={mediaIds.length === 0} onChange={() => setMediaIds([])} className="accent-primary" />
                 <span>Semua Media</span>
               </label>
               {mediaSources.map(m => (
                 <label key={m.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="checkbox" checked={mediaIds.includes(m.id)} onChange={() => toggleMedia(m.id)} className="accent-[hsl(var(--primary))]" />
+                  <input type="checkbox" checked={mediaIds.includes(m.id)} onChange={() => toggleMedia(m.id)} className="accent-primary" />
                   <span className="truncate">{m.nama_media}</span>
                 </label>
               ))}

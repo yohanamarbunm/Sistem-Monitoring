@@ -21,7 +21,7 @@ import {
   effectiveTone, dayKey
 } from "@/lib/sikom";
 
-const TONE_COLORS = { Positive: "hsl(174 76% 40%)", Neutral: "hsl(187 14% 42%)", Negative: "hsl(0 92% 35%)" };
+const TONE_COLORS = { Positive: "var(--success)", Neutral: "var(--muted-foreground)", Negative: "var(--destructive)" };
 
 export default function Dashboard() {
   const [articles, setArticles] = useState([]);
@@ -156,12 +156,12 @@ export default function Dashboard() {
               <CardContent>
                 <ResponsiveContainer width="100%" height={240}>
                   <AreaChart data={trendContent} margin={{ left: -20, right: 10, top: 5 }}>
-                    <defs><linearGradient id="gKonten" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="hsl(175 100% 29%)" stopOpacity={0.3} /><stop offset="95%" stopColor="hsl(175 100% 29%)" stopOpacity={0} /></linearGradient></defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+                    <defs><linearGradient id="gKonten" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--primary)" stopOpacity={0.3} /><stop offset="95%" stopColor="var(--primary)" stopOpacity={0} /></linearGradient></defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                     <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                     <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                    <Area type="monotone" dataKey="konten" stroke="hsl(175 100% 29%)" fill="url(#gKonten)" strokeWidth={2} />
+                    <Area type="monotone" dataKey="konten" stroke="var(--primary)" fill="url(#gKonten)" strokeWidth={2} />
                   </AreaChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -172,7 +172,7 @@ export default function Dashboard() {
               <CardContent>
                 <ResponsiveContainer width="100%" height={240}>
                   <AreaChart data={trendNews} margin={{ left: -20, right: 10, top: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                     <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                     <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
@@ -210,11 +210,11 @@ export default function Dashboard() {
                 {topMedia.length ? (
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={topMedia} layout="vertical" margin={{ left: 20, right: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" horizontal={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
                       <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                       <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={90} />
                       <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                      <Bar dataKey="value" fill="hsl(175 100% 29%)" radius={[0,4,4,0]} />
+                      <Bar dataKey="value" fill="var(--primary)" radius={[0,4,4,0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : <div className="h-[240px] flex items-center justify-center text-sm text-muted-foreground">Belum ada data.</div>}
@@ -227,11 +227,11 @@ export default function Dashboard() {
                 {topKeyword.length ? (
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={topKeyword} layout="vertical" margin={{ left: 20, right: 10 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" horizontal={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
                       <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                       <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={110} />
                       <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                      <Bar dataKey="value" fill="hsl(187 89% 42%)" radius={[0,4,4,0]} />
+                      <Bar dataKey="value" fill="var(--chart-3)" radius={[0,4,4,0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : <div className="h-[240px] flex items-center justify-center text-sm text-muted-foreground">Belum ada data.</div>}

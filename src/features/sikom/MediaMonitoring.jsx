@@ -147,17 +147,17 @@ export default function MediaMonitoring() {
 
             {tab === "dashboard" && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <ChartCard title="Jumlah Konten per Waktu"><TrendChart data={trendKonten} dataKey="konten" color="hsl(175 100% 29%)" /></ChartCard>
-                <ChartCard title="Views/Page Views per Waktu"><TrendChart data={trendViews} dataKey="views" color="hsl(187 89% 42%)" /></ChartCard>
-                <ChartCard title="Interaksi per Waktu"><TrendChart data={trendInteraksi} dataKey="interaksi" color="hsl(174 76% 40%)" /></ChartCard>
+                <ChartCard title="Jumlah Konten per Waktu"><TrendChart data={trendKonten} dataKey="konten" color="var(--primary)" /></ChartCard>
+                <ChartCard title="Views/Page Views per Waktu"><TrendChart data={trendViews} dataKey="views" color="var(--chart-3)" /></ChartCard>
+                <ChartCard title="Interaksi per Waktu"><TrendChart data={trendInteraksi} dataKey="interaksi" color="var(--success)" /></ChartCard>
                 <ChartCard title="Pertumbuhan Followers/Users">
                   <ResponsiveContainer width="100%" height={240}>
                     <LineChart data={perMedia.map(m=>({name:m.name,followers:m.followers}))} margin={{left:-20,right:10}}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                       <XAxis dataKey="name" tick={{fontSize:10}} tickLine={false} axisLine={false} />
                       <YAxis tick={{fontSize:11}} tickLine={false} axisLine={false} />
                       <Tooltip contentStyle={{borderRadius:8,fontSize:12}} />
-                      <Line type="monotone" dataKey="followers" stroke="hsl(175 100% 29%)" strokeWidth={2} />
+                      <Line type="monotone" dataKey="followers" stroke="var(--primary)" strokeWidth={2} />
                     </LineChart>
                   </ResponsiveContainer>
                 </ChartCard>
@@ -194,7 +194,7 @@ function TrendChart({ data, dataKey, color }) {
     <ResponsiveContainer width="100%" height={240}>
       <AreaChart data={data} margin={{left:-20,right:10,top:5}}>
         <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor={color} stopOpacity={0.3} /><stop offset="95%" stopColor={color} stopOpacity={0} /></linearGradient></defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
         <XAxis dataKey="date" tick={{fontSize:11}} tickLine={false} axisLine={false} />
         <YAxis tick={{fontSize:11}} tickLine={false} axisLine={false} />
         <Tooltip contentStyle={{borderRadius:8,fontSize:12}} />
@@ -321,22 +321,22 @@ function CompareView({ perMedia }) {
       <ChartCard title="Perbandingan Total Views">
         <ResponsiveContainer width="100%" height={280}>
           <BarChart data={perMedia} margin={{left:-20,right:10}}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="name" tick={{fontSize:10}} tickLine={false} axisLine={false} />
             <YAxis tick={{fontSize:11}} tickLine={false} axisLine={false} />
             <Tooltip contentStyle={{borderRadius:8,fontSize:12}} />
-            <Bar dataKey="views" name="Views" fill="hsl(187 89% 42%)" radius={[4,4,0,0]} />
+            <Bar dataKey="views" name="Views" fill="var(--chart-3)" radius={[4,4,0,0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
       <ChartCard title="Perbandingan Total Interaksi">
         <ResponsiveContainer width="100%" height={280}>
           <BarChart data={perMedia} margin={{left:-20,right:10}}>
-            <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
             <XAxis dataKey="name" tick={{fontSize:10}} tickLine={false} axisLine={false} />
             <YAxis tick={{fontSize:11}} tickLine={false} axisLine={false} />
             <Tooltip contentStyle={{borderRadius:8,fontSize:12}} />
-            <Bar dataKey="interaksi" name="Interaksi" fill="hsl(174 76% 40%)" radius={[4,4,0,0]} />
+            <Bar dataKey="interaksi" name="Interaksi" fill="var(--success)" radius={[4,4,0,0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
@@ -345,14 +345,14 @@ function CompareView({ perMedia }) {
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={perMedia} margin={{left:-20,right:10}}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="name" tick={{fontSize:10}} tickLine={false} axisLine={false} />
               <YAxis tick={{fontSize:11}} tickLine={false} axisLine={false} />
               <Tooltip contentStyle={{borderRadius:8,fontSize:12}} />
               <Legend wrapperStyle={{fontSize:12}} />
-              <Bar dataKey="views" name="Views" fill="hsl(187 89% 42%)" radius={[4,4,0,0]} />
-              <Bar dataKey="interaksi" name="Interaksi" fill="hsl(174 76% 40%)" radius={[4,4,0,0]} />
-              <Bar dataKey="count" name="Konten" fill="hsl(175 100% 29%)" radius={[4,4,0,0]} />
+              <Bar dataKey="views" name="Views" fill="var(--chart-3)" radius={[4,4,0,0]} />
+              <Bar dataKey="interaksi" name="Interaksi" fill="var(--success)" radius={[4,4,0,0]} />
+              <Bar dataKey="count" name="Konten" fill="var(--primary)" radius={[4,4,0,0]} />
             </BarChart>
           </ResponsiveContainer>
         </CardContent>

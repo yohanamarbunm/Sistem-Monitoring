@@ -34,7 +34,7 @@ import {
   periodePreset, effectiveTone, toneLabel, confidenceLevel, dayKey
 } from "@/lib/sikom";
 
-const TONE_COLORS = { Positive: "hsl(174 76% 40%)", Neutral: "hsl(187 14% 42%)", Negative: "hsl(0 92% 35%)" };
+const TONE_COLORS = { Positive: "var(--success)", Neutral: "var(--muted-foreground)", Negative: "var(--destructive)" };
 const TABS = [
   { key: "search", label: "Pencarian Berita" },
   { key: "results", label: "Hasil Berita" },
@@ -338,12 +338,12 @@ function SearchForm(props) {
               <Label className="text-sm font-medium mb-1.5 block">Media Online</Label>
               <div className="max-h-44 overflow-y-auto scrollbar-thin rounded-lg border border-input p-2.5 space-y-1.5">
                 <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input type="checkbox" checked={mediaIds.length === 0} onChange={clearMedia} className="accent-[hsl(var(--primary))]" />
+                  <input type="checkbox" checked={mediaIds.length === 0} onChange={clearMedia} className="accent-primary" />
                   <span>Semua Media</span>
                 </label>
                 {mediaSources.map(m => (
                   <label key={m.id} className="flex items-center gap-2 text-sm cursor-pointer">
-                    <input type="checkbox" checked={mediaIds.includes(m.id)} onChange={() => toggleMedia(m.id)} className="accent-[hsl(var(--primary))]" />
+                    <input type="checkbox" checked={mediaIds.includes(m.id)} onChange={() => toggleMedia(m.id)} className="accent-primary" />
                     <span className="truncate">{m.nama_media}</span>
                   </label>
                 ))}
@@ -690,7 +690,7 @@ function ToneView({ results, toneStats, awal, akhir }) {
           <CardContent>
             <ResponsiveContainer width="100%" height={280}>
               <AreaChart data={trend} margin={{ left: -20, right: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                 <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                 <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
@@ -748,11 +748,11 @@ function StatsView({ results }) {
             {topKeyword.length ? (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={topKeyword} layout="vertical" margin={{ left: 30, right: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                   <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={130} />
                   <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                  <Bar dataKey="value" fill="hsl(187 89% 42%)" radius={[0,4,4,0]} />
+                  <Bar dataKey="value" fill="var(--chart-3)" radius={[0,4,4,0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <p className="text-sm text-muted-foreground">Belum ada data.</p>}
@@ -764,11 +764,11 @@ function StatsView({ results }) {
             {topTopics.length ? (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart data={topTopics} layout="vertical" margin={{ left: 30, right: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(185 24% 88%)" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
                   <XAxis type="number" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
                   <YAxis type="category" dataKey="name" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={130} />
                   <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                  <Bar dataKey="value" fill="hsl(175 100% 29%)" radius={[0,4,4,0]} />
+                  <Bar dataKey="value" fill="var(--primary)" radius={[0,4,4,0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : <p className="text-sm text-muted-foreground">Belum ada data topik.</p>}
