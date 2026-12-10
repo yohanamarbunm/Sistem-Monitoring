@@ -3,8 +3,10 @@
 - [x] Port original monitoring, administration, and report screens.
 - [x] Move schema, data access, and authentication to Lovable Cloud.
 - [x] Preserve Apify operations and replace Base44 tone analysis.
-- [ ] Verify routes, authenticated Cloud CRUD, roles, and reports.
+- [x] Verify public pages, protected redirects, mobile layout, and seven focused tests.
+- [ ] Verify authenticated Cloud CRUD, role isolation, reports, and AI — temporary test-account creation declined.
 - [ ] Import existing records and user identities — awaiting exports.
 - [ ] Verify Apify live collection — awaiting secure credential.
 - [ ] Verify imported-user first login — awaiting user export and email verification.
 - [ ] Publish and confirm external caller cutover — awaiting publication.
+- [ ] Restore hospital logo — referenced source image absent from the archive.
