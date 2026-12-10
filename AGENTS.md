@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## SIKOM migration architecture
+- Keep imported screens under `src/features/sikom` and route them through TanStack file routes; the navigation adapter preserves source query-tab links without introducing another router.
+- Keep the source-compatible entity facade backed exclusively by Cloud tables and RLS; source SDK credentials and platform bootstrap code must never return.
+- Keep roles in `user_roles` and require server-side administrator checks for invitations and account changes; hiding a navigation item is not authorization.
+- Preserve Apify operation contracts in server-only modules and call tone analysis through the AI Gateway SDK; the source platform runtime cannot run after migration.
+- Keep migration capabilities and outstanding data, identity, credential, and cutover checks in the migration ledger; missing exports never imply the production database is empty.

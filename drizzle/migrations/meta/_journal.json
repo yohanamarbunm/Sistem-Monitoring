@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796868141827,
+      "tag": "0000_migrate_sikom_entities",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796868370175,
+      "tag": "0001_align_sikom_source_fields",
+      "breakpoints": true
+    }
+  ]
+}

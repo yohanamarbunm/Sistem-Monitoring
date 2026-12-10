@@ -1,0 +1,158 @@
+import React from "react";
+import { Link, useLocation } from "@/lib/navigation";
+import { useAuth } from "@/lib/AuthContext";
+import {
+  LayoutDashboard, Radio, Newspaper, Tags, Server, Users,
+  ScrollText, Settings, ShieldCheck, ChevronDown
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const NAV = [
+  { label: "Dashboard", to: "/", icon: LayoutDashboard, roles: ["admin", "user_kehumasan"] },
+  {
+    label: "Monitoring Media Informasi", icon: Radio, roles: ["admin", "user_kehumasan"],
+    children: [
+      { label: "Dashboard Media", to: "/media-monitoring?tab=dashboard" },
+      { label: "Data Konten", to: "/media-monitoring?tab=content" },
+      { label: "Statistik", to: "/media-monitoring?tab=stats" },
+      { label: "Perbandingan Media", to: "/media-monitoring?tab=compare" },
+      { label: "Laporan", to: "/media-monitoring?tab=report" },
+    ]
+  },
+  {
+    label: "Monitoring Media Online", icon: Newspaper, roles: ["admin", "user_kehumasan"],
+    children: [
+      { label: "Pencarian Berita", to: "/news-monitoring?tab=search" },
+      { label: "Hasil Berita", to: "/news-monitoring?tab=results" },
+      { label: "Analisis Tone", to: "/news-monitoring?tab=tone" },
+      { label: "Statistik Media", to: "/news-monitoring?tab=stats" },
+      { label: "Laporan", to: "/news-monitoring?tab=report" },
+    ]
+  },
+  { label: "Kata Kunci", to: "/keywords", icon: Tags, roles: ["admin", "user_kehumasan"] },
+  { label: "Sumber Media", to: "/media-sources", icon: Server, roles: ["admin"] },
+  { label: "User Management", to: "/users", icon: Users, roles: ["admin"] },
+  { label: "Audit Log", to: "/audit-log", icon: ScrollText, roles: ["admin"] },
+  { label: "Pengaturan", to: "/settings", icon: Settings, roles: ["admin"] },
+];
+
+export default function Sidebar({ mobileOpen, onClose }) {
+  const { user } = useAuth();
+  const role = user?.role || "user_kehumasan";
+  const location = useLocation();
+
+  const isActive = (to) => {
+    if (!to) return false;
+    const [path, query] = to.split("?");
+    if ((location.pathname === "/dashboard" ? "/" : location.pathname) !== path) return false;
+    if (!query) return true;
+    return location.search === "?" + query;
+  };
+
+  const content = (
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
+      <div className="flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
+        <ShieldCheck aria-hidden="true" className="h-10 w-10 shrink-0 text-sidebar-primary" />
+        <div className="min-w-0">
+          <p className="text-base font-bold tracking-wide text-primary-foreground leading-tight">SIKOM</p>
+          <p className="text-[10px] leading-snug text-sidebar-foreground/60">Sistem Informasi Monitoring Kehumasan</p>
+        </div>
+      </div>
+
+      <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-1">
+        {NAV.filter(item => item.roles.includes(role)).map((item) => (
+          <NavGroup key={item.label} item={item} isActive={isActive} />
+        ))}
+      </nav>
+
+      <div className="border-t border-sidebar-border px-4 py-3">
+        <div className="flex items-center gap-2 text-[11px] text-sidebar-foreground/60">
+          <ShieldCheck className="h-3.5 w-3.5" />
+          <span>RSUP H. Adam Malik · v1.0</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <aside className="hidden lg:flex w-64 shrink-0 h-screen sticky top-0">
+        {content}
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="absolute inset-0 bg-overlay/50" onClick={onClose} />
+          <aside className="absolute left-0 top-0 h-full w-72 shadow-xl">
+            {content}
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}
+
+function NavGroup({ item, isActive }) {
+  const [open, setOpen] = React.useState(true);
+  const Icon = item.icon;
+  const location = useLocation();
+
+  React.useEffect(() => {
+    if (item.children && item.children.some(c => location.pathname === c.to.split("?")[0])) {
+      setOpen(true);
+    }
+  }, [location.pathname]);
+
+  if (item.children) {
+    const parentActive = item.children.some(c => isActive(c.to));
+    return (
+      <div>
+        <button
+          onClick={() => setOpen(o => !o)}
+          className={cn(
+            "w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+            parentActive ? "bg-sidebar-accent text-primary-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-primary-foreground"
+          )}
+        >
+          <Icon className="h-4.5 w-4.5 shrink-0" />
+          <span className="flex-1 text-left">{item.label}</span>
+          <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+        </button>
+        {open && (
+          <div className="ml-4 mt-1 space-y-0.5 border-l border-sidebar-border pl-3">
+            {item.children.map(child => (
+              <Link
+                key={child.to}
+                to={child.to}
+                onClick={() => {}}
+                className={cn(
+                  "block rounded-md px-3 py-2 text-[13px] transition-colors",
+                  isActive(child.to)
+                    ? "bg-sidebar-primary/15 text-sidebar-primary font-medium"
+                    : "text-sidebar-foreground/70 hover:text-primary-foreground hover:bg-sidebar-accent/50"
+                )}
+              >
+                {child.label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Link
+      to={item.to}
+      className={cn(
+        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+        isActive(item.to)
+          ? "bg-sidebar-accent text-primary-foreground"
+          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-primary-foreground"
+      )}
+    >
+      <Icon className="h-4.5 w-4.5 shrink-0" />
+      <span>{item.label}</span>
+    </Link>
+  );
+}

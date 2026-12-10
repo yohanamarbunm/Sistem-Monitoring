@@ -1,0 +1,103 @@
+{
+  "source": "code-archive",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "React/Vite archive",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Port source screens to TanStack"
+    },
+    {
+      "capability": "schema",
+      "source": "11 Base44 entities",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Create Cloud schema"
+    },
+    {
+      "capability": "records",
+      "source": "Base44 database, no export attached",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Attach per-table CSV/JSON exports"
+    },
+    {
+      "capability": "auth identities",
+      "source": "Base44 users, no export attached",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Attach original user IDs and emails"
+    },
+    {
+      "capability": "authorization",
+      "source": "Source roles and entity policies",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Recreate server-enforced roles"
+    },
+    {
+      "capability": "uploaded file bytes",
+      "source": "Source assets and stored URLs",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Inspect assets and external file metadata"
+    },
+    {
+      "capability": "external providers",
+      "source": "Apify and Base44 LLM",
+      "outcome": "preserve/replace",
+      "status": "pending",
+      "next_action": "Retain Apify and replace platform LLM"
+    },
+    {
+      "capability": "public endpoints",
+      "source": "Three Base44 functions",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Preserve callable function operations"
+    },
+    {
+      "capability": "callbacks",
+      "source": "Source authentication callbacks",
+      "outcome": "replace",
+      "status": "pending",
+      "next_action": "Cloud sign-in and recovery"
+    },
+    {
+      "capability": "webhooks",
+      "source": "No active call sites detected",
+      "outcome": "none",
+      "status": "verified",
+      "next_action": "None"
+    },
+    {
+      "capability": "schedules",
+      "source": "Inspect sync settings",
+      "outcome": "inspect",
+      "status": "pending",
+      "next_action": "Inspect source schedules"
+    },
+    {
+      "capability": "secrets",
+      "source": "Apify credential stored in settings",
+      "outcome": "secure migration",
+      "status": "pending",
+      "next_action": "Use secure secret form"
+    },
+    {
+      "capability": "cutover",
+      "source": "Unpublished target",
+      "outcome": "pending",
+      "status": "pending",
+      "next_action": "Publish and update external callers"
+    },
+    {
+      "capability": "verification",
+      "source": "Source workflows",
+      "outcome": "verify",
+      "status": "pending",
+      "next_action": "Browser and Cloud CRUD verification"
+    }
+  ]
+}
