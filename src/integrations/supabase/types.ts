@@ -48,6 +48,7 @@ export type Database = {
       audit_logs: {
         Row: {
           aktivitas: string
+          created_by_id: string | null
           created_date: string | null
           detail: string | null
           device: string | null
@@ -55,6 +56,7 @@ export type Database = {
           entity_type: string | null
           id: string
           ip_address: string | null
+          is_sample: boolean
           updated_date: string | null
           user_id: string | null
           user_name: string | null
@@ -62,6 +64,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           aktivitas: string
+          created_by_id?: string | null
           created_date?: string | null
           detail?: string | null
           device?: string | null
@@ -69,12 +72,14 @@ export type Database = {
           entity_type?: string | null
           id?: string
           ip_address?: string | null
+          is_sample?: boolean
           updated_date?: string | null
           user_id?: string | null
           user_name?: string | null
         }
         Update: {
           aktivitas?: string
+          created_by_id?: string | null
           created_date?: string | null
           detail?: string | null
           device?: string | null
@@ -82,6 +87,7 @@ export type Database = {
           entity_type?: string | null
           id?: string
           ip_address?: string | null
+          is_sample?: boolean
           updated_date?: string | null
           user_id?: string | null
           user_name?: string | null
@@ -116,8 +122,10 @@ export type Database = {
       keyword_templates: {
         Row: {
           created_by: string | null
+          created_by_id: string | null
           created_date: string | null
           id: string
+          is_sample: boolean
           keywords: Json | null
           nama_template: string
           updated_date: string | null
@@ -125,16 +133,20 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_by?: string | null
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
+          is_sample?: boolean
           keywords?: Json | null
           nama_template: string
           updated_date?: string | null
         }
         Update: {
           created_by?: string | null
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
+          is_sample?: boolean
           keywords?: Json | null
           nama_template?: string
           updated_date?: string | null
@@ -144,9 +156,11 @@ export type Database = {
       keywords: {
         Row: {
           created_by: string | null
+          created_by_id: string | null
           created_date: string | null
           id: string
           is_default: boolean | null
+          is_sample: boolean
           keyword: string
           status: string | null
           updated_date: string | null
@@ -154,18 +168,22 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_by?: string | null
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
           is_default?: boolean | null
+          is_sample?: boolean
           keyword: string
           status?: string | null
           updated_date?: string | null
         }
         Update: {
           created_by?: string | null
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
           is_default?: boolean | null
+          is_sample?: boolean
           keyword?: string
           status?: string | null
           updated_date?: string | null
@@ -174,10 +192,12 @@ export type Database = {
       }
       media_sources: {
         Row: {
+          created_by_id: string | null
           created_date: string | null
           id: string
           identifier: string | null
           is_demo: boolean | null
+          is_sample: boolean
           konfigurasi: Json | null
           last_sync_at: string | null
           nama_media: string
@@ -189,10 +209,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
           identifier?: string | null
           is_demo?: boolean | null
+          is_sample?: boolean
           konfigurasi?: Json | null
           last_sync_at?: string | null
           nama_media: string
@@ -203,10 +225,12 @@ export type Database = {
           url?: string | null
         }
         Update: {
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
           identifier?: string | null
           is_demo?: boolean | null
+          is_sample?: boolean
           konfigurasi?: Json | null
           last_sync_at?: string | null
           nama_media?: string
@@ -220,8 +244,10 @@ export type Database = {
       }
       monitoring_reports: {
         Row: {
+          created_by_id: string | null
           created_date: string | null
           id: string
+          is_sample: boolean
           jenis_monitoring: string
           keywords: Json | null
           media_ids: Json | null
@@ -234,8 +260,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
+          is_sample?: boolean
           jenis_monitoring: string
           keywords?: Json | null
           media_ids?: Json | null
@@ -247,8 +275,10 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          created_by_id?: string | null
           created_date?: string | null
           id?: string
+          is_sample?: boolean
           jenis_monitoring?: string
           keywords?: Json | null
           media_ids?: Json | null
@@ -266,11 +296,13 @@ export type Database = {
           ai_raw_result: Json | null
           analisis_isi: string | null
           confidence_score: number | null
+          created_by_id: string | null
           created_date: string | null
           duplicate_group_id: string | null
           id: string
           is_demo: boolean | null
           is_duplicate: boolean | null
+          is_sample: boolean
           isi: string | null
           judul: string
           kata_kunci: Json | null
@@ -291,11 +323,13 @@ export type Database = {
           ai_raw_result?: Json | null
           analisis_isi?: string | null
           confidence_score?: number | null
+          created_by_id?: string | null
           created_date?: string | null
           duplicate_group_id?: string | null
           id?: string
           is_demo?: boolean | null
           is_duplicate?: boolean | null
+          is_sample?: boolean
           isi?: string | null
           judul: string
           kata_kunci?: Json | null
@@ -315,11 +349,13 @@ export type Database = {
           ai_raw_result?: Json | null
           analisis_isi?: string | null
           confidence_score?: number | null
+          created_by_id?: string | null
           created_date?: string | null
           duplicate_group_id?: string | null
           id?: string
           is_demo?: boolean | null
           is_duplicate?: boolean | null
+          is_sample?: boolean
           isi?: string | null
           judul?: string
           kata_kunci?: Json | null
@@ -405,6 +441,7 @@ export type Database = {
           clicks: number | null
           comments: number | null
           content_type: string | null
+          created_by_id: string | null
           created_date: string | null
           engagement: number | null
           engagement_rate: number | null
@@ -415,6 +452,7 @@ export type Database = {
           impressions: number | null
           interactions: number | null
           is_demo: boolean | null
+          is_sample: boolean
           judul: string | null
           likes: number | null
           media_source_id: string | null
@@ -436,6 +474,7 @@ export type Database = {
           clicks?: number | null
           comments?: number | null
           content_type?: string | null
+          created_by_id?: string | null
           created_date?: string | null
           engagement?: number | null
           engagement_rate?: number | null
@@ -446,6 +485,7 @@ export type Database = {
           impressions?: number | null
           interactions?: number | null
           is_demo?: boolean | null
+          is_sample?: boolean
           judul?: string | null
           likes?: number | null
           media_source_id?: string | null
@@ -466,6 +506,7 @@ export type Database = {
           clicks?: number | null
           comments?: number | null
           content_type?: string | null
+          created_by_id?: string | null
           created_date?: string | null
           engagement?: number | null
           engagement_rate?: number | null
@@ -476,6 +517,7 @@ export type Database = {
           impressions?: number | null
           interactions?: number | null
           is_demo?: boolean | null
+          is_sample?: boolean
           judul?: string | null
           likes?: number | null
           media_source_id?: string | null
@@ -495,11 +537,13 @@ export type Database = {
       }
       sync_logs: {
         Row: {
+          created_by_id: string | null
           created_date: string | null
           detail: Json | null
           error_message: string | null
           finished_at: string | null
           id: string
+          is_sample: boolean
           media_name: string | null
           media_source_id: string | null
           message: string | null
@@ -516,11 +560,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          created_by_id?: string | null
           created_date?: string | null
           detail?: Json | null
           error_message?: string | null
           finished_at?: string | null
           id?: string
+          is_sample?: boolean
           media_name?: string | null
           media_source_id?: string | null
           message?: string | null
@@ -536,11 +582,13 @@ export type Database = {
           updated_date?: string | null
         }
         Update: {
+          created_by_id?: string | null
           created_date?: string | null
           detail?: Json | null
           error_message?: string | null
           finished_at?: string | null
           id?: string
+          is_sample?: boolean
           media_name?: string | null
           media_source_id?: string | null
           message?: string | null
