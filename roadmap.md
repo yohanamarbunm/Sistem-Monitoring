@@ -4,8 +4,11 @@
 - [x] Move schema, data access, and authentication to Lovable Cloud.
 - [x] Preserve Apify operations and replace Base44 tone analysis.
 - [x] Verify public pages, protected redirects, mobile layout, and seven focused tests.
-- [ ] Verify authenticated Cloud CRUD, role isolation, reports, and AI — temporary test-account creation declined.
-- [ ] Import existing records and user identities — awaiting exports.
+- [x] Validate sign-in completion, safe stored destinations, eight signed-in pages, and dashboard/report reads — fourteen focused tests passed.
+- [x] Filter nine nonempty CSV exports and verify 163 already-present source rows across eight entities, including values, original IDs, and media references; avoid duplicate imports.
+- [ ] Resolve ReportExport export — supplied file is zero bytes; re-export or confirm the source has no records.
+- [ ] Verify authenticated Cloud CRUD, role isolation, report downloads, and AI — temporary test-account creation previously declined; requester session used only for read checks.
+- [ ] Import user identities — awaiting a user export with original IDs and emails.
 - [ ] Verify Apify live collection — awaiting secure credential.
 - [ ] Verify imported-user first login — awaiting user export and email verification.
 - [ ] Publish and confirm external caller cutover — awaiting publication.

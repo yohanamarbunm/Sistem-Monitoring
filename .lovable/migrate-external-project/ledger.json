@@ -6,7 +6,7 @@
       "source": "React/Vite archive",
       "outcome": "migrate",
       "status": "implemented",
-      "next_action": "Original 8 monitoring/admin screens and account pages ported; authenticated rendering and reports await signed-in verification"
+      "next_action": "All eight screens rendered with the requester's session and no runtime errors; dashboard and media report read existing records for July-November 2026. File downloads and privileged writes still need verification"
     },
     {
       "capability": "schema",
@@ -17,10 +17,10 @@
     },
     {
       "capability": "records",
-      "source": "Base44 database, no export attached",
+      "source": "Ten supplied Base44 CSV exports",
       "outcome": "migrate",
-      "status": "pending",
-      "next_action": "Attach per-table CSV/JSON exports"
+      "status": "partial",
+      "next_action": "Nine nonempty CSVs passed credential filtering. 163 source rows across eight entities already exist in Cloud with matching IDs and all shared field values; media references have zero orphans. Cloud has one additional audit entry. Twelve settings retain migrated runtime values and Cloud IDs, not source IDs. ReportExport CSV is zero bytes and cannot establish whether source records exist. No duplicate imports performed; confirm or re-export ReportExport and complete authenticated write verification"
     },
     {
       "capability": "auth identities",
@@ -34,7 +34,7 @@
       "source": "Source roles and entity policies",
       "outcome": "migrate",
       "status": "implemented",
-      "next_action": "Server-enforced roles and source permissions implemented; live multi-user isolation pending because temporary test-account creation was declined"
+      "next_action": "Server checks and RLS implemented; requester signed in as User Kehumasan. Account-active sign-in completion and safe stored return destinations covered by seven regression tests. Live multi-user isolation and privileged writes remain unverified; test-account creation previously declined"
     },
     {
       "capability": "uploaded file bytes",
@@ -97,7 +97,7 @@
       "source": "Source workflows",
       "outcome": "verify",
       "status": "partial",
-      "next_action": "7 tests passed; public sign-in, registration, recovery and private-route redirection verified on desktop/mobile with no runtime errors. Authenticated CRUD, role isolation, reports, AI and provider calls blocked by declined test-account creation"
+      "next_action": "14 tests passed. Eight signed-in pages rendered without runtime errors. July-November dashboard shows 16 media contents and 41 news items; media report shows 16 contents and 7,650 interactions. Keywords fit 770x623 viewport without horizontal overflow. Signed-in reads verified; CRUD, multi-user isolation, downloads, AI, providers, email delivery and imported-user identity setup remain pending"
     },
     {
       "capability": "source orphan auth screens",

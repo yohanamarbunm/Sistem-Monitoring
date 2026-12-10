@@ -11,6 +11,11 @@
 export function safeReturnTo() {
   if (typeof window === "undefined") return "/";
   const raw = new URLSearchParams(window.location.search).get("returnTo");
+  return sanitizeReturnTo(raw);
+}
+
+export function sanitizeReturnTo(raw) {
+  if (typeof window === "undefined") return "/";
   if (!raw) return "/";
   try {
     const url = new URL(raw, window.location.origin);
@@ -27,6 +32,7 @@ export function safeReturnTo() {
     }
     const path = url.pathname + url.search;
     if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return "/";
+    if (["/login", "/auth", "/register", "/forgot-password", "/reset-password"].includes(url.pathname.replace(/\/$/, ""))) return "/";
     return path;
   } catch {
     return "/";

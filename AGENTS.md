@@ -35,3 +35,4 @@ use the editor.
 - Keep roles in `user_roles` and require server-side administrator checks for invitations and account changes; hiding a navigation item is not authorization.
 - Preserve Apify operation contracts in server-only modules and call tone analysis through the AI Gateway SDK; the source platform runtime cannot run after migration.
 - Keep migration capabilities and outstanding data, identity, credential, and cutover checks in the migration ledger; missing exports never imply the production database is empty.
+- Validate active profiles on every sign-in completion and sanitize both query and stored return destinations; this prevents inactive-account and authentication-page redirect loops without replacing server authorization.

@@ -7,8 +7,9 @@ import { Label } from "@/components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
-import { safeReturnTo } from "@/lib/authReturnTo";
+import { safeReturnTo, sanitizeReturnTo } from "@/lib/authReturnTo";
 import { supabase } from "@/integrations/supabase/client";
+import { getActiveAccount } from "@/lib/active-account";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -19,14 +20,16 @@ export default function Login() {
   // with returnTo so the grant flow can resume). Same-origin paths only.
   const returnTo = safeReturnTo();
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
+    let live = true;
+    getActiveAccount(supabase).then((user) => {
+      if (live && user) {
         const stored = sessionStorage.getItem("sikom-return-to");
         sessionStorage.removeItem("sikom-return-to");
-        const path = stored && stored.startsWith("/") && !stored.startsWith("//") && !stored.includes("\\") ? stored : safeReturnTo();
+        const path = stored ? sanitizeReturnTo(stored) : safeReturnTo();
         window.location.assign(path === "/" ? "/dashboard" : path);
       }
-    });
+    }).catch((err) => { if (live) setError(err.message); });
+    return () => { live = false; };
   }, []);
 
   const handleSubmit = async (e) => {
@@ -84,7 +87,7 @@ export default function Login() {
       </div>
 
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
           {error}
         </div>
       )}
