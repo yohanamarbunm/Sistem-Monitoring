@@ -52,6 +52,12 @@ const STEPS = [
   "Selesai",
 ];
 
+const SEARCH_SCOPES = [
+  { value: "hospital", label: "RSUP H. Adam Malik" },
+  { value: "sumut", label: "Kesehatan Sumatera Utara" },
+  { value: "national", label: "Kesehatan Nasional" },
+];
+
 export default function NewsMonitoring() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") || "search";
@@ -73,6 +79,10 @@ export default function NewsMonitoring() {
   const [searched, setSearched] = useState(false);
   const [integrationStatus, setIntegrationStatus] = useState("Belum terhubung");
   const [apifyStatus, setApifyStatus] = useState(null);
+  const [scope, setScope] = useState("hospital");
+  const [discoveryLoading, setDiscoveryLoading] = useState(false);
+  const [discoveryError, setDiscoveryError] = useState("");
+  const [discoveryResult, setDiscoveryResult] = useState(null);
 
   useEffect(() => {
     const p = periodePreset("30_hari");
@@ -120,14 +130,18 @@ export default function NewsMonitoring() {
     if (t) setKeywords(t.keywords || []);
   };
 
-  const runSearch = async () => {
+  const runSearch = async (extraArticleIds = []) => {
     if (keywords.length === 0) return;
     setProgress({ active: true, step: 0, log: [STEPS[0]] });
     setSearched(true);
     try {
       // Step 1: ambil artikel dari DB (demo data / hasil sync sebelumnya)
       setProgress(p => ({ ...p, step: 1, log: [...p.log, STEPS[1]] }));
-      const all = await base44.entities.NewsArticle.list("-tanggal", 500);
+      const recent = await base44.entities.NewsArticle.list("-tanggal", 1000);
+      const extras = await Promise.all(
+        extraArticleIds.map(id => base44.entities.NewsArticle.get(id))
+      );
+      const all = [...new Map([...(recent || []), ...extras].filter(Boolean).map(article => [article.id, article])).values()];
       const awalISO = awal + "T00:00:00", akhirISO = akhir + "T23:59:59";
       let filtered = (all || []).filter(a => {
         const t = new Date(a.tanggal).getTime();
@@ -206,6 +220,33 @@ export default function NewsMonitoring() {
     }
   };
 
+  const runDiscoverySearch = async () => {
+    if (keywords.length === 0 || discoveryLoading || progress.active) return;
+    setDiscoveryLoading(true);
+    setDiscoveryError("");
+    setDiscoveryResult(null);
+    try {
+      const response = await base44.functions.invoke("discoverNews", {
+        keywords,
+        dateFrom: awal,
+        dateTo: akhir,
+        scope,
+        maxArticles: 10,
+      });
+      const data = response?.data || response;
+      setDiscoveryResult(data);
+      if (data?.error) throw new Error(data.error);
+      const savedIds = (data?.articles || [])
+        .filter(article => article.status === "saved" && article.id)
+        .map(article => article.id);
+      await runSearch(savedIds);
+    } catch (error) {
+      setDiscoveryError(error.message || "Pencarian berita gagal.");
+    } finally {
+      setDiscoveryLoading(false);
+    }
+  };
+
   const syncFromApify = async () => {
     if (keywords.length === 0) return;
     setApifyStatus({ active: true, msg: "Menjalankan Apify Google News Scraper…" });
@@ -253,10 +294,14 @@ export default function NewsMonitoring() {
           showSaveTpl={showSaveTpl} setShowSaveTpl={setShowSaveTpl} templateName={templateName} setTemplateName={setTemplateName}
           mediaSources={mediaSources} mediaIds={mediaIds} toggleMedia={toggleMedia} clearMedia={() => setMediaIds([])}
           awal={awal} setAwal={setAwal} akhir={akhir} setAkhir={setAkhir} preset={preset} setPreset={setPreset}
-          onSearch={runSearch} progress={progress} integrationStatus={integrationStatus}
+          scope={scope} setScope={setScope}
+          onSearch={runDiscoverySearch} discoveryLoading={discoveryLoading}
+          progress={progress} integrationStatus={integrationStatus}
           onSync={syncFromApify} syncStatus={apifyStatus}
         />
       )}
+
+      <DiscoveryStatus loading={discoveryLoading} error={discoveryError} result={discoveryResult} />
 
       {tab === "results" && (
         <ResultsView results={results} mediaSources={mediaSources} />
@@ -277,12 +322,96 @@ export default function NewsMonitoring() {
   );
 }
 
+function DiscoveryStatus({ loading, error, result }) {
+  if (!loading && !error && !result) return null;
+
+  const statusLabels = {
+    saved: "Berhasil disimpan",
+    duplicate: "Duplikat dilewati",
+    failed: "Gagal diambil",
+    irrelevant: "Tidak relevan",
+    not_crawled: "Belum di-crawl (batas pencarian)",
+    out_of_range: "Di luar rentang tanggal",
+  };
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 p-4">
+        {loading && (
+          <div role="status" className="flex items-center gap-2 text-sm text-primary">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Menemukan berita dari GDELT dan Google News melalui Apify, lalu mengambil isi artikel dengan Apify...
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="flex items-start gap-2 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+        {result && (
+          <>
+            <div className="flex flex-wrap gap-2 text-sm">
+              <Badge variant="outline">Ditemukan: {result.found || 0}</Badge>
+              <Badge variant="outline">Di-crawl: {result.crawled || 0}</Badge>
+              <Badge variant="outline">Disimpan: {result.created || 0}</Badge>
+              <Badge variant="outline">Duplikat: {result.skipped || 0}</Badge>
+              <Badge variant="outline">Gagal: {result.failed || 0}</Badge>
+              {result.irrelevant > 0 && <Badge variant="outline">Tidak relevan: {result.irrelevant}</Badge>}
+              {result.outOfRange > 0 && <Badge variant="outline">Di luar tanggal: {result.outOfRange}</Badge>}
+              {result.sourcesAdded > 0 && <Badge variant="outline">Sumber baru: {result.sourcesAdded}</Badge>}
+            </div>
+            {Array.isArray(result.providers) && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                {result.providers.map(provider => (
+                  <span key={provider.name}>
+                    {provider.name}: {provider.status === "completed" ? `${provider.found} artikel` : provider.error}
+                  </span>
+                ))}
+              </div>
+            )}
+            {result.sourceRegistrationErrors?.length > 0 && (
+              <p className="text-xs text-muted-foreground">{result.sourceRegistrationErrors.join(" ")}</p>
+            )}
+            {result.articles?.length > 0 && (
+              <ul className="max-h-56 space-y-2 overflow-y-auto border-t border-border pt-3">
+                {result.articles.map((article, index) => (
+                  <li key={`${article.url}-${index}`} className="flex flex-wrap items-start justify-between gap-2 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <a
+                        href={article.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-words font-medium text-primary hover:underline"
+                      >
+                        {article.title || article.url}
+                      </a>
+                      <p className="text-xs text-muted-foreground">
+                        {article.mediaName || "Media tidak teridentifikasi"}
+                        {article.provider ? ` · ${article.provider}` : ""}
+                        {article.reason ? ` · ${article.reason}` : ""}
+                      </p>
+                    </div>
+                    <Badge variant={article.status === "failed" ? "destructive" : "outline"}>
+                      {statusLabels[article.status] || article.status}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 /* ============ SEARCH FORM ============ */
 function SearchForm(props) {
   const { keywords, addKeyword, removeKeyword, newKw, setNewKw, keywordDB, templates, loadTemplate, saveTemplate,
     showSaveTpl, setShowSaveTpl, templateName, setTemplateName, mediaSources, mediaIds, toggleMedia, clearMedia,
     awal, setAwal, akhir, setAkhir, preset, setPreset, onSearch, progress, integrationStatus,
-    onSync, syncStatus } = props;
+    scope, setScope, discoveryLoading, onSync, syncStatus } = props;
 
   return (
     <div className="space-y-4">
@@ -333,7 +462,7 @@ function SearchForm(props) {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="md:col-span-1">
               <Label className="text-sm font-medium mb-1.5 block">Media Online</Label>
               <div className="max-h-44 overflow-y-auto scrollbar-thin rounded-lg border border-input p-2.5 space-y-1.5">
@@ -348,6 +477,17 @@ function SearchForm(props) {
                   </label>
                 ))}
               </div>
+            </div>
+            <div>
+              <Label className="text-sm font-medium mb-1.5 block">Cakupan Pencarian</Label>
+              <Select value={scope} onValueChange={setScope}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {SEARCH_SCOPES.map(option => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <Label className="text-sm font-medium mb-1.5 block">Periode</Label>
@@ -385,13 +525,13 @@ function SearchForm(props) {
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={onSync} disabled={keywords.length === 0 || progress.active || syncStatus?.active} className="gap-2">
+              <Button variant="outline" onClick={onSync} disabled={keywords.length === 0 || progress.active || discoveryLoading || syncStatus?.active} className="gap-2">
                 {syncStatus?.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                 Sinkronkan dari Apify
               </Button>
-              <Button onClick={onSearch} disabled={keywords.length === 0 || progress.active} className="gap-2">
-                {progress.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                Cari & Monitor
+              <Button onClick={onSearch} disabled={keywords.length === 0 || progress.active || discoveryLoading} className="gap-2">
+                {progress.active || discoveryLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+                {discoveryLoading ? "Mencari & mengambil isi..." : "Cari & Monitor"}
               </Button>
             </div>
           </div>

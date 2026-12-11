@@ -52,10 +52,15 @@ export default function Sidebar({ mobileOpen, onClose }) {
   const content = (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
-        <ShieldCheck aria-hidden="true" className="h-10 w-10 shrink-0 text-sidebar-primary" />
+        <img
+          src="/adam-malik-logo.png"
+          alt=""
+          aria-hidden="true"
+          className="h-10 w-10 shrink-0 rounded-lg bg-white p-1 object-contain"
+        />
         <div className="min-w-0">
-          <p className="text-base font-bold tracking-wide text-primary-foreground leading-tight">SIKOM</p>
-          <p className="text-[10px] leading-snug text-sidebar-foreground/60">Sistem Informasi Monitoring Kehumasan</p>
+          <p className="text-base font-bold tracking-wide text-primary-foreground leading-tight">SIMHUM</p>
+          <p className="text-[13px] leading-snug text-sidebar-foreground">Sistem Informasi Monitoring Kehumasan</p>
         </div>
       </div>
 
@@ -66,7 +71,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
       </nav>
 
       <div className="border-t border-sidebar-border px-4 py-3">
-        <div className="flex items-center gap-2 text-[11px] text-sidebar-foreground/60">
+        <div className="flex items-center gap-2 text-[11px] text-sidebar-foreground">
           <ShieldCheck className="h-3.5 w-3.5" />
           <span>RSUP H. Adam Malik · v1.0</span>
         </div>
@@ -111,7 +116,7 @@ function NavGroup({ item, isActive }) {
           onClick={() => setOpen(o => !o)}
           className={cn(
             "w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-            parentActive ? "bg-sidebar-accent text-primary-foreground" : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-primary-foreground"
+            parentActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-primary-foreground"
           )}
         >
           <Icon className="h-4.5 w-4.5 shrink-0" />
@@ -126,10 +131,10 @@ function NavGroup({ item, isActive }) {
                 to={child.to}
                 onClick={() => {}}
                 className={cn(
-                  "block rounded-md px-3 py-2 text-[13px] transition-colors",
+                  "block rounded-md border-l-2 border-transparent px-3 py-2 text-[13px] transition-colors",
                   isActive(child.to)
-                    ? "bg-sidebar-primary/15 text-sidebar-primary font-medium"
-                    : "text-sidebar-foreground/70 hover:text-primary-foreground hover:bg-sidebar-accent/50"
+                    ? "border-highlight bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                    : "text-sidebar-foreground hover:text-primary-foreground hover:bg-sidebar-accent/50"
                 )}
               >
                 {child.label}
@@ -147,8 +152,8 @@ function NavGroup({ item, isActive }) {
       className={cn(
         "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
         isActive(item.to)
-          ? "bg-sidebar-accent text-primary-foreground"
-          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60 hover:text-primary-foreground"
+          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+          : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-primary-foreground"
       )}
     >
       <Icon className="h-4.5 w-4.5 shrink-0" />

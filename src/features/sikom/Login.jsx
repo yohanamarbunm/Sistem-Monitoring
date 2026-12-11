@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
-import GoogleIcon from "@/components/GoogleIcon";
 import { safeReturnTo, sanitizeReturnTo } from "@/lib/authReturnTo";
 import { supabase } from "@/integrations/supabase/client";
 import { getActiveAccount } from "@/lib/active-account";
@@ -46,16 +45,13 @@ export default function Login() {
     }
   };
 
-  const handleGoogle = async () => {
-    try { await base44.auth.loginWithProvider("google", returnTo); }
-    catch (err) { setError(err.message || "Google sign-in failed"); }
-  };
-
   return (
     <AuthLayout
       icon={LogIn}
-      title="Welcome back"
-      subtitle="Log in to your account"
+      logo="/adam-malik-logo.png"
+      // title="Welcome back"
+      // subtitle="Log in to your account"
+      backgroundImage="/adam-malik.webp"
       footer={
         <>
           Don't have an account?{" "}
@@ -68,24 +64,6 @@ export default function Login() {
         </>
       }
     >
-      <Button
-        variant="outline"
-        className="w-full h-12 text-sm font-medium mb-6"
-        onClick={handleGoogle}
-      >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
-
-      <div className="relative mb-6">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-card px-3 text-muted-foreground">or</span>
-        </div>
-      </div>
-
       {error && (
         <div role="alert" className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
           {error}

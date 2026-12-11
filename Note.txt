@@ -1,0 +1,14 @@
+Media social : (yt) note: threads untuk lihat isu
+1. Scrapping data akun mana saja yang membicarakan RS Adam Malik
+2. Menghitung jumlah konten (feed,post,story)
+3. Data tayangan, kunjungan,dll (x)
+4. tampilan analitic 
+5. Report : Pertumbuhannya, bukan isi pemberitaannya
+6. Scrapp
+
+Media Online : (Isu/pemberitaan)
+1. Kumpulkan data(pemberitaan) juga
+2. lasifikasikan ke dalam 3 tone(positif, netral, negative)
+3. tambahkan web yang mau ditarik datanya.
+4. Biarkan sistem yang cari media apa saja yang membahas rs adam malik (seperti google alert)
+5. Scrapping data bukan hanya dari judul pemberitaan

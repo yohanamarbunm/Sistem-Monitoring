@@ -1,10 +1,93 @@
 
-// Mengambil artikel berita dari Google News via Apify (actor lhotanova/google-news-scraper),
-// memetakan ke NewsArticle, deduplikasi terhadap artikel existing, dan menyimpan yang baru.
-// Input: { keywords: string[], dateFrom?, dateTo?, maxPerQuery? }
-// Output: { found, created, skipped, keywords }
+// Mengambil kandidat dari Google News menggunakan actor Apify yang sudah terdaftar.
 const ACTOR_ID = 'lhotanova~google-news-scraper';
 const TERMINAL = ['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'];
+
+export async function searchNewsWithApify({ keywords, dateFrom, dateTo, maxPerQuery = 10 }) {
+  const token = process.env['APIFY_API_TOKEN'];
+  if (!token) throw new Error('APIFY_API_TOKEN belum dikonfigurasi');
+  if (!Array.isArray(keywords) || keywords.length === 0) throw new Error('Keyword wajib diisi');
+
+  const limit = Math.min(Math.max(Number(maxPerQuery) || 10, 1), 50);
+  const runs = [];
+  for (const keyword of keywords.slice(0, 10)) {
+    const input = { query: keyword, language: 'ID:id', maxItems: limit };
+    if (dateFrom) input.dateFrom = String(dateFrom).slice(0, 10);
+    if (dateTo) input.dateTo = String(dateTo).slice(0, 10);
+    const response = await fetch(`https://api.apify.com/v2/acts/${ACTOR_ID}/runs?token=${encodeURIComponent(token)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    if (!response.ok) {
+      let message = `Apify ${response.status}`;
+      try {
+        const payload = await response.json();
+        if (payload?.error?.message) message += `: ${payload.error.message}`;
+      } catch {}
+      throw new Error(message);
+    }
+    const payload = await response.json();
+    if (payload?.data?.id) {
+      runs.push({
+        keyword,
+        runId: payload.data.id,
+        datasetId: payload.data.defaultDatasetId,
+        status: payload.data.status,
+      });
+    }
+  }
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const pending = runs.filter(run => !TERMINAL.includes(run.status));
+    if (pending.length === 0) break;
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    for (const run of pending) {
+      const response = await fetch(`https://api.apify.com/v2/actor-runs/${run.runId}?token=${encodeURIComponent(token)}`);
+      if (!response.ok) continue;
+      const payload = (await response.json())?.data;
+      if (payload?.status) run.status = payload.status;
+      if (payload?.defaultDatasetId) run.datasetId = payload.defaultDatasetId;
+    }
+  }
+
+  const found = [];
+  for (const run of runs) {
+    if (run.status !== 'SUCCEEDED' || !run.datasetId) continue;
+    const response = await fetch(`https://api.apify.com/v2/datasets/${run.datasetId}/items?token=${encodeURIComponent(token)}&clean=true&limit=${limit}`);
+    if (!response.ok) continue;
+    const items = await response.json().catch(() => []);
+    if (!Array.isArray(items)) continue;
+    for (const item of items) found.push({ keyword: run.keyword, item });
+  }
+
+  if (found.length === 0 && runs.every(run => !TERMINAL.includes(run.status))) {
+    throw new Error('Apify belum selesai memproses permintaan. Coba lagi.');
+  }
+  const failed = runs.find(run => ['FAILED', 'ABORTED', 'TIMED-OUT'].includes(run.status));
+  if (found.length === 0 && failed) {
+    throw new Error(`Apify run ${failed.status.toLowerCase()} untuk kata kunci "${failed.keyword}"`);
+  }
+
+  const articles = found.map(({ keyword, item }) => {
+    const publishedAtValue = item.publishedAt || item.date || item.publishDate || item.timestamp || '';
+    const publishedAtDate = publishedAtValue ? new Date(publishedAtValue) : null;
+    return {
+      title: String(item.title || item.headline || item.name || '').trim(),
+      url: String(item.link || item.url || item.guid || '').trim(),
+      publishedAt: publishedAtDate && !Number.isNaN(publishedAtDate.getTime()) ? publishedAtDate.toISOString() : null,
+      summary: String(item.description || item.summary || item.snippet || '').trim(),
+      mediaName: String(item.source || item.publisher || item.publisherName || '').trim(),
+      provider: 'Apify Google News',
+      keywords: [keyword],
+    };
+  }).filter(article => article.title && article.url);
+
+  return {
+    articles,
+    runs: runs.map(({ keyword, status }) => ({ keyword, status })),
+  };
+}
 
 export default async function(req, base44) {
   try {
@@ -13,127 +96,52 @@ export default async function(req, base44) {
 
     const body = await req.json().catch(() => ({}));
     const keywords = Array.isArray(body.keywords)
-      ? body.keywords.map(k => (k || '').trim()).filter(Boolean).slice(0, 10)
+      ? body.keywords.map(keyword => String(keyword || '').trim()).filter(Boolean).slice(0, 10)
       : [];
     if (keywords.length === 0) {
       return Response.json({ error: 'Keyword wajib diisi' }, { status: 400 });
     }
-    const maxPerQuery = Math.min(Math.max(Number(body.maxPerQuery) || 10, 1), 50);
 
-    const token = process.env['APIFY_API_TOKEN'];
-    if (!token) {
-      return Response.json({ error: 'APIFY_API_TOKEN belum dikonfigurasi' }, { status: 500 });
-    }
-
-    // Build Apify actor input per keyword
-    const buildInput = (kw) => {
-      const input = { query: kw, language: 'ID:id', maxItems: maxPerQuery };
-      if (body.dateFrom) input.dateFrom = String(body.dateFrom).slice(0, 10);
-      if (body.dateTo) input.dateTo = String(body.dateTo).slice(0, 10);
-      return input;
-    };
-
-    // Jalankan satu run per keyword secara paralel
-    const runs = [];
-    for (const kw of keywords) {
-      const res = await fetch(`https://api.apify.com/v2/acts/${ACTOR_ID}/runs?token=${encodeURIComponent(token)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildInput(kw))
-      });
-      if (!res.ok) {
-        let msg = `Apify ${res.status}`;
-        try { const j = await res.json(); if (j?.error?.message) msg += `: ${j.error.message}`; } catch (e) {}
-        return Response.json({ error: msg });
-      }
-      const j = await res.json();
-      if (j?.data?.id) {
-        runs.push({ keyword: kw, runId: j.data.id, datasetId: j.data.defaultDatasetId, status: j.data.status });
-      }
-    }
-
-    // Tunggu sampai semua run selesai (maks ~100 detik)
-    for (let i = 0; i < 20; i++) {
-      const pending = runs.filter(r => !TERMINAL.includes(r.status));
-      if (pending.length === 0) break;
-      await new Promise(r => setTimeout(r, 5000));
-      for (const r of pending) {
-        const sRes = await fetch(`https://api.apify.com/v2/actor-runs/${r.runId}?token=${encodeURIComponent(token)}`);
-        if (sRes.ok) {
-          const s = (await sRes.json())?.data;
-          if (s?.status) r.status = s.status;
-          if (s?.defaultDatasetId) r.datasetId = s.defaultDatasetId;
-        }
-      }
-    }
-
-    // Ambil hasil dari dataset tiap run
-    const found = [];
-    for (const r of runs) {
-      if (r.status !== 'SUCCEEDED' || !r.datasetId) continue;
-      const itemsRes = await fetch(`https://api.apify.com/v2/datasets/${r.datasetId}/items?token=${encodeURIComponent(token)}&clean=true&limit=${maxPerQuery}`);
-      if (!itemsRes.ok) continue;
-      const items = await itemsRes.json().catch(() => []);
-      if (!Array.isArray(items)) continue;
-      for (const it of items) found.push({ keyword: r.keyword, item: it });
-    }
-
-    if (found.length === 0 && runs.every(r => !TERMINAL.includes(r.status))) {
-      return Response.json({ error: 'Apify belum selesai memproses permintaan. Coba lagi.' });
-    }
-    const failed = runs.find(r => r.status === 'FAILED' || r.status === 'ABORTED' || r.status === 'TIMED-OUT');
-    if (found.length === 0 && failed) {
-      return Response.json({ error: `Apify run ${failed.status.toLowerCase()} untuk kata kunci "${failed.keyword}"` });
-    }
-
-    // Load MediaSources for media_name -> media_source_id matching
+    const result = await searchNewsWithApify({
+      keywords,
+      dateFrom: body.dateFrom,
+      dateTo: body.dateTo,
+      maxPerQuery: body.maxPerQuery,
+    });
     const mediaSources = await base44.entities.MediaSource.list();
-    const onlineMedia = (mediaSources || []).filter(m => m.tipe_media === 'Media Online');
-    const matchMedia = (src) => {
-      if (!src) return null;
-      const s = String(src).toLowerCase();
-      for (const m of onlineMedia) {
-        const n = (m.nama_media || '').toLowerCase();
-        if (n && (s.includes(n) || n.includes(s))) return m.id;
-      }
-      return null;
+    const onlineMedia = (mediaSources || []).filter(source => source.tipe_media === 'Media Online');
+    const matchMedia = (name) => {
+      const normalizedName = String(name || '').toLowerCase();
+      return onlineMedia.find(source => {
+        const sourceName = String(source.nama_media || '').toLowerCase();
+        return sourceName && (normalizedName.includes(sourceName) || sourceName.includes(normalizedName));
+      })?.id || null;
     };
 
-    // Map Apify items -> NewsArticle shape
-    const mapped = found.map(({ keyword, item: it }) => {
-      const judul = it.title || it.headline || it.name || '';
-      const url = it.link || it.url || it.guid || '';
-      const tRaw = it.publishedAt || it.date || it.publishDate || it.timestamp || '';
-      const d = tRaw ? new Date(tRaw) : null;
-      const iso = d && !isNaN(d.getTime()) ? d.toISOString() : new Date().toISOString();
-      const isi = it.description || it.summary || it.snippet || it.text || '';
-      const media_name = it.source || it.publisher || it.publisherName || '';
-      return {
-        judul: String(judul).slice(0, 500),
-        url: String(url).slice(0, 1000),
-        tanggal: iso,
-        isi: String(isi).slice(0, 5000),
-        media_name: media_name ? String(media_name).slice(0, 200) : 'Google News',
-        media_source_id: matchMedia(media_name),
-        kata_kunci: [keyword],
-        is_demo: false
-      };
-    }).filter(a => a.judul);
+    const mapped = result.articles.map(article => ({
+      judul: article.title.slice(0, 500),
+      url: article.url.slice(0, 1000),
+      tanggal: article.publishedAt || new Date().toISOString(),
+      isi: article.summary.slice(0, 5000),
+      media_name: article.mediaName ? article.mediaName.slice(0, 200) : 'Google News',
+      media_source_id: matchMedia(article.mediaName),
+      kata_kunci: article.keywords,
+      is_demo: false,
+    }));
 
-    // Dedup terhadap artikel existing (by URL)
     const recent = await base44.entities.NewsArticle.list('-tanggal', 1000);
-    const existingUrls = new Set((recent || []).map(a => (a.url || '').toLowerCase()).filter(Boolean));
+    const existingUrls = new Set((recent || []).map(article => (article.url || '').toLowerCase()).filter(Boolean));
     const seen = new Set();
-    const uniqueNew = mapped.filter(a => {
-      const k = (a.url || '').toLowerCase();
-      if (!k || existingUrls.has(k) || seen.has(k)) return false;
-      seen.add(k);
+    const uniqueNew = mapped.filter(article => {
+      const url = (article.url || '').toLowerCase();
+      if (!url || existingUrls.has(url) || seen.has(url)) return false;
+      seen.add(url);
       return true;
     });
 
     let created = 0;
-    for (let i = 0; i < uniqueNew.length; i += 50) {
-      const batch = uniqueNew.slice(i, i + 50);
+    for (let index = 0; index < uniqueNew.length; index += 50) {
+      const batch = uniqueNew.slice(index, index + 50);
       await base44.entities.NewsArticle.bulkCreate(batch);
       created += batch.length;
     }
@@ -142,7 +150,7 @@ export default async function(req, base44) {
       found: mapped.length,
       created,
       skipped: mapped.length - created,
-      keywords
+      keywords,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

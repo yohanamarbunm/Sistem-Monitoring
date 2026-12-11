@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-export const invokeOperation=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(input=>z.object({name:z.enum(['fetchNewsFromApify','crawlArticleContentFromApify','analyzeNewsTone']),body:z.record(z.string(),z.unknown())}).parse(input)).handler(async({data,context})=>{
+export const invokeOperation=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator(input=>z.object({name:z.enum(['fetchNewsFromApify','crawlArticleContentFromApify','discoverNews','analyzeNewsTone']),body:z.record(z.string(),z.unknown())}).parse(input)).handler(async({data,context})=>{
  const {data:active}=await context.supabase.from('profiles').select('status').eq('id',context.userId).single();
  if(active?.status!=='Active')throw new Error('Account inactive');
  const { runOperation }=await import('./sikom-operations.server.js');

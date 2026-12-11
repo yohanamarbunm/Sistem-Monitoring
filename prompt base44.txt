@@ -1,0 +1,2010 @@
+Buat sebuah aplikasi web internal production-ready bernama:
+
+"SIKOM — Sistem Informasi Monitoring Kehumasan"
+
+Aplikasi ini digunakan oleh Tim Kehumasan/Komunikasi Publik rumah sakit untuk melakukan monitoring media informasi rumah sakit, monitoring pemberitaan media online, analisis tone berita menggunakan AI, dan menghasilkan laporan bulanan yang dapat diekspor ke PDF, XLSX, dan DOCX.
+
+JANGAN membuat landing page marketing. Buat aplikasi dashboard internal yang memiliki authentication, role-based access, database, CRUD, filtering, analytics, audit log, dan workflow monitoring.
+
+Gunakan Bahasa Indonesia untuk seluruh UI aplikasi.
+
+==================================================
+1. TUJUAN APLIKASI
+==================================================
+
+Aplikasi harus mengintegrasikan workflow berikut:
+
+Monitoring Media Informasi
+→ Pengumpulan Data
+→ Statistik & Analitik
+→ Monitoring Media Online
+→ Analisis Tone AI
+→ Ringkasan Berita
+→ Human Review
+→ Dashboard
+→ Laporan Bulanan
+→ Export PDF/XLSX/DOCX
+
+Aplikasi harus memiliki desain formal, modern, bersih, profesional, dan cocok digunakan oleh rumah sakit/pemerintahan.
+
+==================================================
+2. TEKNOLOGI DAN ARSITEKTUR
+==================================================
+
+Gunakan kemampuan native Base44 semaksimal mungkin untuk:
+
+- Authentication
+- Database
+- CRUD
+- Role-based access control
+- Server-side actions/backend functions jika tersedia
+- Scheduled/background jobs jika tersedia
+- AI/NLP integration jika tersedia
+- File generation/export jika tersedia
+- Dashboard analytics
+- Audit logging
+
+Jangan membuat data hanya sebagai mockup frontend. Semua data utama harus disimpan dalam database.
+
+Gunakan arsitektur modular sehingga sumber media, platform, metric, AI provider, dan sumber berita dapat ditambahkan kemudian tanpa mengubah struktur aplikasi secara besar-besaran.
+
+Untuk fitur eksternal yang tidak dapat dilakukan langsung oleh Base44, buat abstraction/service layer dan konfigurasi yang jelas sehingga integrasi API dapat ditambahkan kemudian. Jangan mengklaim scraping/API berhasil jika integration credential belum tersedia.
+
+==================================================
+3. BRANDING DAN UI/UX
+==================================================
+
+Nama aplikasi:
+SIKOM — Sistem Informasi Monitoring Kehumasan
+
+Subtitle:
+Monitoring Media & Laporan Kehumasan
+
+Gaya visual:
+- Formal
+- Modern
+- Minimalis
+- Profesional
+- Cocok untuk lingkungan rumah sakit
+- Mudah digunakan oleh staf non-teknis
+
+Warna utama:
+- Primary: biru tua/profesional
+- Background: putih dan light gray
+- Positive: hijau
+- Neutral: abu-abu/biru
+- Negative: merah
+- Warning: amber/orange
+
+Gunakan:
+- Sidebar navigation
+- Top header
+- Breadcrumb
+- Page title
+- Filter panel
+- Summary cards
+- Charts
+- Tables
+- Badges
+- Modal/dialog
+- Toast notification
+- Empty state
+- Loading state
+- Error state
+- Confirmation dialog
+
+Pastikan responsive untuk:
+- Desktop
+- Tablet
+- Mobile
+
+Gunakan typography yang sangat mudah dibaca.
+
+==================================================
+4. AUTHENTICATION DAN ROLE
+==================================================
+
+Buat authentication dengan login.
+
+Role:
+
+1. Admin
+2. User Kehumasan
+
+Admin dapat:
+- Login
+- Mengelola user
+- Mengelola sumber media
+- Mengelola media online
+- Mengelola kata kunci
+- Mengatur konfigurasi integrasi
+- Melihat seluruh monitoring
+- Melakukan sinkronisasi manual
+- Melihat scheduler/status sinkronisasi
+- Melihat error log
+- Mengoreksi tone
+- Melihat audit log
+- Mengunduh laporan
+
+User Kehumasan dapat:
+- Login
+- Monitoring media informasi
+- Monitoring media online
+- Memilih media
+- Memilih periode
+- Menjalankan pencarian
+- Melihat dashboard
+- Memfilter data
+- Mengoreksi tone
+- Mengunduh laporan
+- Mengelola kata kunci miliknya jika diizinkan
+
+Gunakan route/page protection berdasarkan role.
+
+==================================================
+5. DATABASE
+==================================================
+
+Buat database dengan entitas berikut.
+
+USER:
+- id
+- nama
+- email
+- role
+- status
+- created_at
+- updated_at
+- last_login
+
+MEDIA_SOURCE:
+- id
+- nama_media
+- tipe_media
+- url
+- identifier
+- status
+- konfigurasi
+- created_at
+- updated_at
+- last_sync_at
+- sync_status
+
+Tipe media:
+- Website
+- Instagram
+- Facebook
+- X
+- Media Online
+
+SOCIAL_CONTENT:
+- id
+- media_source_id
+- external_id
+- tanggal
+- judul
+- caption
+- url
+- content_type
+- followers
+- users
+- views
+- page_views
+- reach
+- impressions
+- likes
+- comments
+- shares
+- saves
+- clicks
+- interactions
+- sessions
+- engagement
+- raw_data
+- created_at
+- updated_at
+
+NEWS_ARTICLE:
+- id
+- media_source_id
+- url
+- judul
+- tanggal
+- isi
+- kata_kunci
+- tone
+- confidence_score
+- analisis_isi
+- topik
+- duplicate_group_id
+- is_duplicate
+- ai_raw_result
+- tone_reviewed
+- tone_reviewed_by
+- tone_reviewed_at
+- created_at
+- updated_at
+
+KEYWORD:
+- id
+- keyword
+- status
+- is_default
+- created_by
+- created_at
+- updated_at
+
+KEYWORD_TEMPLATE:
+- id
+- nama_template
+- keywords
+- created_by
+- created_at
+- updated_at
+
+MONITORING_REPORT:
+- id
+- user_id
+- jenis_monitoring
+- tanggal_awal
+- tanggal_akhir
+- media_ids
+- keywords
+- total_data
+- status
+- created_at
+
+REPORT_EXPORT:
+- id
+- user_id
+- report_id
+- format
+- file_path
+- status
+- created_at
+
+AUDIT_LOG:
+- id
+- user_id
+- aktivitas
+- entity_type
+- entity_id
+- detail
+- ip_address
+- device
+- created_at
+
+SYNC_LOG:
+- id
+- media_source_id
+- started_at
+- completed_at
+- status
+- records_found
+- records_created
+- records_updated
+- records_failed
+- error_message
+- created_at
+
+APP_SETTINGS:
+- id
+- key
+- value
+- description
+- updated_by
+- updated_at
+
+==================================================
+6. DEFAULT MEDIA INFORMATION
+==================================================
+
+Masukkan seed data berikut:
+
+1.
+Nama: Website
+Tipe: Website
+URL: https://rsham.go.id/
+Identifier: rsham.go.id
+
+2.
+Nama: Instagram
+Tipe: Instagram
+Identifier: rs_adammalik
+
+3.
+Nama: Facebook
+Tipe: Facebook
+Identifier: rsadammalik
+
+4.
+Nama: X
+Tipe: X
+Identifier: @rs_adammalik
+
+Status default: Active.
+
+Jangan hardcode sumber media di UI. Ambil dari database sehingga Admin dapat menambah/mengubah sumber.
+
+==================================================
+7. DEFAULT MEDIA ONLINE
+==================================================
+
+Masukkan seed data:
+
+- hariansib.com
+- waspada.id
+- waspada.co.id
+- harianstar.com
+- prosumut.com
+- sumutcyber.com
+- medancyber.com
+- matatelinga.com
+- nusantaraterkini.co
+- analisadaily.com
+- mistar.id
+- antaranews.com
+- sumut.antaranews.com
+- medan.tribunnews.com
+- auroranews.co.id
+- mimbarumum.co.id
+- rri.co.id
+
+Semua sumber harus dapat dikelola Admin melalui halaman "Sumber Media".
+
+==================================================
+8. NAVIGASI UTAMA
+==================================================
+
+Sidebar:
+
+Dashboard
+
+Monitoring Media Informasi
+  - Dashboard Media
+  - Data Konten
+  - Statistik
+  - Perbandingan Media
+  - Laporan
+
+Monitoring Media Online
+  - Pencarian Berita
+  - Hasil Berita
+  - Analisis Tone
+  - Statistik Media
+  - Laporan
+
+Kata Kunci
+
+Sumber Media
+
+User Management
+
+Audit Log
+
+Pengaturan
+
+Untuk Admin tampilkan seluruh menu.
+
+Untuk User Kehumasan sembunyikan menu administratif yang tidak boleh diakses.
+
+==================================================
+9. DASHBOARD UTAMA
+==================================================
+
+Buat dashboard executive sederhana.
+
+Header:
+"Dashboard Kehumasan"
+
+Tampilkan filter:
+- Periode
+- Tanggal awal
+- Tanggal akhir
+
+Summary cards:
+- Total Konten Media
+- Total Berita Online
+- Berita Positif
+- Berita Netral
+- Berita Negatif
+- Total Interaksi
+
+Tampilkan:
+1. Grafik tren konten media
+2. Grafik tren berita online
+3. Donut chart tone berita
+4. Top media berdasarkan jumlah berita
+5. Top keyword
+6. Berita terbaru
+7. Berita negatif terbaru
+
+Berikan tombol:
+"Monitoring Media"
+"Monitoring Berita"
+"Download Laporan"
+
+==================================================
+10. MODUL MONITORING MEDIA INFORMASI
+==================================================
+
+Buat halaman:
+
+/media-monitoring
+
+Bagian Filter.
+
+Filter:
+- Media: Semua / Website / Instagram / Facebook / X / multi-select
+- Periode: Harian / Mingguan / Bulanan / Tahunan / Custom
+- Tanggal awal
+- Tanggal akhir
+
+Validasi:
+Tanggal awal tidak boleh lebih besar dari tanggal akhir.
+
+Tombol:
+"Tampilkan Laporan"
+"Sinkronkan Data"
+"Reset"
+
+==================================================
+11. SUMMARY MEDIA INFORMATION
+==================================================
+
+Setelah filter diterapkan tampilkan:
+
+- Total Konten
+- Total Followers/Users
+- Total Views/Page Views
+- Total Interaksi/Sessions
+- Rata-rata Views
+- Rata-rata Interaksi
+
+Jika metric tidak tersedia untuk platform tertentu, tampilkan:
+"N/A"
+atau
+"Tidak tersedia"
+
+Jangan menganggap semua platform memiliki metric yang sama.
+
+==================================================
+12. GRAFIK MEDIA INFORMATION
+==================================================
+
+Buat:
+
+1. Grafik jumlah konten berdasarkan waktu
+2. Grafik views/page views berdasarkan waktu
+3. Grafik interaksi berdasarkan waktu
+4. Grafik pertumbuhan followers/users
+5. Grafik perbandingan performa antar media
+
+Gunakan chart yang interaktif.
+
+Tooltip harus menampilkan angka yang jelas.
+
+==================================================
+13. TABEL DATA KONTEN
+==================================================
+
+Kolom:
+
+Tanggal
+Media
+Konten
+Jenis Konten
+Followers/Users
+Views/Page
+Interaksi/Sessions
+Engagement
+URL
+
+Tambahkan:
+- Search
+- Filter media
+- Filter content type
+- Filter tanggal
+- Sort
+- Pagination
+
+Klik sebuah row membuka detail konten.
+
+==================================================
+14. DETAIL KONTEN
+==================================================
+
+Tampilkan:
+
+Tanggal publikasi
+Judul/caption
+Media
+Jenis konten
+URL
+Followers/users
+Views
+Page views
+Reach
+Impressions
+Likes
+Comments
+Shares
+Saves
+Clicks
+Interactions
+Engagement
+Sessions
+
+Tombol:
+"Buka Konten Asli"
+
+Jika URL tersedia, buka sumber asli pada tab baru.
+
+==================================================
+15. DATA STATISTIK MEDIA
+==================================================
+
+Buat halaman statistik dengan:
+
+- Total konten per media
+- Total views per media
+- Total interaksi per media
+- Average views per content
+- Average interaction per content
+- Followers/users
+- Growth rate jika data historis tersedia
+
+Tampilkan tabel perbandingan antar media.
+
+==================================================
+16. MODUL MONITORING MEDIA ONLINE
+==================================================
+
+Buat halaman:
+
+/news-monitoring/search
+
+Judul:
+"Pencarian Berita Media Online"
+
+Form:
+
+Kata Kunci:
+- Multi-select / tag input
+- User dapat memasukkan banyak keyword
+
+Contoh default keyword:
+- RS Adam Malik
+- Rumah Sakit Adam Malik
+- Adam Malik Medan
+- RSUP H. Adam Malik
+- Direktur RS Adam Malik
+
+Media:
+- Semua Media
+- Multi-select media
+
+Periode:
+- Harian
+- Mingguan
+- Bulanan
+- Tahunan
+- Custom Date Range
+
+Tanggal awal
+Tanggal akhir
+
+Tombol:
+"Cari & Monitor"
+
+Tombol tambahan:
+"Simpan sebagai Template"
+
+==================================================
+17. TEMPLATE KEYWORD
+==================================================
+
+Buat halaman:
+
+/keywords
+
+User dapat:
+- Menambah keyword
+- Menghapus keyword
+- Mengaktifkan/nonaktifkan keyword
+- Membuat template keyword
+- Mengedit template
+- Menghapus template
+- Menggunakan template saat pencarian
+
+Admin dapat melihat seluruh keyword.
+
+==================================================
+18. PROSES MONITORING BERITA
+==================================================
+
+Saat user menekan "Cari & Monitor":
+
+1. Validasi input.
+2. Ambil keyword.
+3. Ambil media yang dipilih.
+4. Ambil periode.
+5. Jalankan proses pencarian/pengambilan artikel jika connector/API/scraper tersedia.
+6. Simpan metadata artikel.
+7. Hilangkan duplicate.
+8. Jalankan AI tone classification.
+9. Buat ringkasan maksimal 70 kata.
+10. Identifikasi topik jika AI tersedia.
+11. Simpan hasil.
+12. Tampilkan hasil.
+
+Proses yang berat harus dijalankan asynchronous/background jika Base44 mendukungnya.
+
+Tampilkan progress:
+- Menyiapkan pencarian
+- Mengambil artikel
+- Deduplicating
+- Menganalisis tone
+- Membuat ringkasan
+- Selesai
+
+Jika external scraping/API belum dikonfigurasi, jangan membuat klaim bahwa data real sudah berhasil diambil. Tampilkan status integrasi yang jelas dan sediakan data demo/seed untuk demonstrasi aplikasi.
+
+==================================================
+19. DEDUPLIKASI
+==================================================
+
+Implementasikan deduplication berdasarkan prioritas:
+
+1. URL exact match
+2. Normalized URL
+3. Kombinasi judul + media + tanggal
+4. Similarity isi artikel jika tersedia
+
+Artikel duplikat tidak boleh dihitung dua kali pada statistik utama.
+
+Jika duplicate ditemukan:
+- Simpan record
+- Tandai is_duplicate = true
+- Simpan duplicate_group_id
+- Jangan hitung sebagai artikel unik pada dashboard
+
+==================================================
+20. HASIL MONITORING BERITA
+==================================================
+
+Buat halaman:
+
+/news-monitoring/results
+
+Tampilkan summary cards:
+
+- Total Berita
+- Positif
+- Netral
+- Negatif
+
+Tabel:
+
+No
+Tanggal
+Judul Berita
+Media
+Kata Kunci
+Tone
+Confidence
+Analisis Isi
+Link
+
+Search:
+- Judul
+
+Filter:
+- Media
+- Tone
+- Keyword
+- Tanggal
+
+Sorting:
+- Terbaru
+- Terlama
+- Media
+- Tone
+- Confidence
+
+Pagination.
+
+==================================================
+21. DETAIL BERITA
+==================================================
+
+Klik berita membuka detail.
+
+Tampilkan:
+
+Judul
+Tanggal
+Media
+URL
+Kata kunci
+Isi artikel/metadata yang tersedia
+Tone AI
+Confidence Score
+Tone Final
+Analisis isi
+Topik
+Status review
+Reviewer
+Tanggal review
+
+Tombol:
+"Buka Artikel Asli"
+"Koreksi Tone"
+
+==================================================
+22. AI TONE ANALYSIS
+==================================================
+
+Gunakan AI/NLP jika integration tersedia.
+
+Tone hanya memiliki 3 nilai:
+
+POSITIVE
+NEUTRAL
+NEGATIVE
+
+Definisi:
+
+POSITIF:
+Pemberitaan yang memberikan citra, persepsi, atau informasi positif terhadap rumah sakit.
+
+NETRAL:
+Pemberitaan informatif/faktual tanpa kecenderungan positif maupun negatif.
+
+NEGATIF:
+Kritik, masalah, keluhan, kontroversi, dugaan pelanggaran, pelayanan buruk, atau pemberitaan yang berpotensi memberikan citra negatif.
+
+AI harus menghasilkan:
+
+tone
+confidence_score
+reasoning/analysis
+
+Confidence score berupa angka 0-100.
+
+Jangan menampilkan reasoning internal AI secara berlebihan. Tampilkan penjelasan singkat yang aman untuk user.
+
+==================================================
+23. HUMAN REVIEW
+==================================================
+
+User/Admin dapat mengoreksi tone AI.
+
+Contoh:
+
+Tone AI: Negatif
+Tone Final: Netral
+
+Saat dikoreksi:
+- Simpan tone final
+- Simpan reviewer
+- Simpan timestamp
+- Set tone_reviewed = true
+- Buat Audit Log
+
+Statistik utama harus menggunakan Tone Final jika tersedia.
+
+==================================================
+24. RINGKASAN BERITA
+==================================================
+
+AI harus menghasilkan "Analisis Isi".
+
+Persyaratan:
+
+- Bahasa Indonesia
+- Maksimal 70 kata
+- Menjelaskan inti berita
+- Tidak menambahkan fakta yang tidak ada dalam artikel
+- Bersifat objektif
+- Tidak membuat opini baru
+- Tidak mengubah fakta
+
+Jika artikel tidak dapat dibaca/diambil, jangan mengarang isi. Tampilkan:
+"Ringkasan tidak tersedia karena isi artikel tidak dapat diakses."
+
+==================================================
+25. ANALISIS TONE DASHBOARD
+==================================================
+
+Buat halaman:
+
+/news-monitoring/tone
+
+Tampilkan:
+
+Summary:
+- Total berita
+- Positif
+- Netral
+- Negatif
+- Tone dominan
+
+Donut chart:
+- Hijau = Positif
+- Abu/biru = Netral
+- Merah = Negatif
+
+Trend chart:
+- Positif berdasarkan waktu
+- Netral berdasarkan waktu
+- Negatif berdasarkan waktu
+
+Gunakan periode yang dipilih user.
+
+==================================================
+26. STATISTIK MEDIA ONLINE
+==================================================
+
+Buat halaman:
+
+/news-monitoring/statistics
+
+Tampilkan:
+
+- Media dengan berita terbanyak
+- Media dengan berita positif terbanyak
+- Media dengan berita netral terbanyak
+- Media dengan berita negatif terbanyak
+- Keyword paling banyak ditemukan
+- Topik paling sering muncul
+- Tone dominan
+
+Buat tabel per media:
+
+Media
+Total berita
+Positif
+Netral
+Negatif
+Persentase positif
+Persentase netral
+Persentase negatif
+
+Tambahkan grafik perbandingan.
+
+==================================================
+27. EXECUTIVE SUMMARY
+==================================================
+
+Buat generator executive summary berdasarkan data aktual.
+
+Contoh format:
+
+"Pada periode [tanggal awal] sampai [tanggal akhir] terdapat [jumlah] pemberitaan terkait [keyword] dari [jumlah media] media yang dipantau. Sebanyak [positif] berita memiliki tone positif, [netral] netral, dan [negatif] negatif. Pemberitaan didominasi oleh topik [topik]. Media dengan jumlah pemberitaan terbanyak adalah [media]."
+
+Jangan menggunakan angka statis. Semua angka harus berasal dari database/filter aktif.
+
+==================================================
+28. EXPORT LAPORAN
+==================================================
+
+Semua laporan memiliki tombol:
+
+Download PDF
+Download XLSX
+Download DOCX
+
+Buat modul reusable untuk export.
+
+Jika format tertentu belum didukung langsung oleh environment Base44, implementasikan fallback architecture/service dan tampilkan status yang jelas, tetapi jangan membuat tombol palsu yang terlihat berhasil jika file belum dapat dibuat.
+
+==================================================
+29. LAPORAN MEDIA INFORMASI
+==================================================
+
+PDF/DOCX minimal:
+
+Cover/judul
+"LAporan Monitoring Media Informasi"
+
+Periode
+Media yang dipantau
+Tanggal dibuat
+
+Executive Summary
+
+Ringkasan performa:
+- Total konten
+- Followers/users
+- Views
+- Interaksi
+- Rata-rata views
+- Rata-rata interaksi
+
+Grafik:
+- Konten
+- Views
+- Interaksi
+- Growth
+
+Tabel statistik media
+
+Tabel detail konten
+
+Kesimpulan.
+
+==================================================
+30. LAPORAN MEDIA ONLINE
+==================================================
+
+PDF/DOCX:
+
+Judul laporan
+Periode monitoring
+Keyword
+Media yang dipilih
+
+Executive Summary
+
+Total berita
+
+Diagram tone
+
+Rekap:
+Positif
+Netral
+Negatif
+
+Statistik media
+
+Tabel berita:
+Tanggal
+Judul
+Media
+URL
+Keyword
+Tone
+Confidence
+Analisis Isi
+
+Kesimpulan monitoring.
+
+==================================================
+31. XLSX MEDIA INFORMASI
+==================================================
+
+Buat workbook:
+
+Sheet 1:
+Summary
+
+Sheet 2:
+Statistik Media
+
+Sheet 3:
+Detail Konten
+
+Sheet 4:
+Data Harian
+
+==================================================
+32. XLSX MEDIA ONLINE
+==================================================
+
+Buat workbook:
+
+Sheet 1:
+Summary
+
+Kolom:
+Periode
+Keyword
+Total Berita
+Positif
+Netral
+Negatif
+
+Sheet 2:
+Detail Berita
+
+Kolom:
+Tanggal
+Judul
+Media
+URL
+Keyword
+Tone
+Confidence Score
+Analisis Isi
+
+Sheet 3:
+Statistik
+
+Berisi:
+- Statistik harian
+- Statistik media
+- Statistik tone
+
+==================================================
+33. SUMBER MEDIA MANAGEMENT
+==================================================
+
+Buat halaman:
+
+/media-sources
+
+Admin dapat:
+
+Create
+Read
+Update
+Delete
+Activate/Deactivate
+
+Field:
+
+Nama media
+Tipe media
+URL
+Identifier
+Status
+Konfigurasi
+API/Integration status
+Last sync
+Sync status
+
+Jangan menampilkan API key/credential kepada user biasa.
+
+Jika secret storage tersedia, gunakan secure secret storage.
+
+==================================================
+34. SYNC MANAGEMENT
+==================================================
+
+Admin dapat melakukan:
+
+"Sync Sekarang"
+
+Tampilkan:
+
+Last Sync
+Status
+Data ditemukan
+Data baru
+Data diperbarui
+Data gagal
+Error message
+
+Buat Sync Log.
+
+Status:
+- Pending
+- Running
+- Success
+- Partial
+- Failed
+
+==================================================
+35. SCHEDULER
+==================================================
+
+Jika scheduled/background job tersedia di Base44, buat scheduler.
+
+Jenis scheduler:
+
+- Social media sync
+- Website sync
+- News monitoring
+- AI analysis
+- Data reconciliation
+
+Admin dapat mengatur:
+- Enabled/Disabled
+- Interval
+- Source
+- Last run
+- Next run
+
+Jika scheduler belum tersedia, tetap buat UI configuration dan service abstraction agar siap diintegrasikan.
+
+==================================================
+36. ERROR LOG
+==================================================
+
+Buat halaman/log untuk Admin.
+
+Tampilkan:
+
+Waktu
+Sumber
+Proses
+Status
+Jumlah error
+Pesan error
+
+Error harus mudah ditelusuri.
+
+==================================================
+37. AUDIT LOG
+==================================================
+
+Buat halaman:
+
+/audit-log
+
+Catat:
+
+Login
+Logout
+Pencarian monitoring
+Perubahan keyword
+Perubahan sumber media
+Koreksi tone
+Download laporan
+Create user
+Update user
+Delete user
+Perubahan konfigurasi
+
+Kolom:
+
+User
+Aktivitas
+Entity
+Detail
+Waktu
+IP/device jika tersedia
+
+Tambahkan filter:
+- User
+- Aktivitas
+- Tanggal
+- Entity
+
+==================================================
+38. USER MANAGEMENT
+==================================================
+
+Admin-only.
+
+Halaman:
+"/users"
+
+Tabel:
+Nama
+Email
+Role
+Status
+Last Login
+Created At
+
+Action:
+Tambah user
+Edit
+Aktif/nonaktif
+Reset/access management jika didukung
+
+Role:
+Admin
+User Kehumasan
+
+==================================================
+39. SETTINGS
+==================================================
+
+Buat halaman Settings Admin.
+
+Section:
+
+General
+- Nama aplikasi
+- Nama rumah sakit
+- Logo
+- Default timezone
+- Default reporting period
+
+AI:
+- AI provider status
+- Model
+- API configuration status
+
+Scraping/API:
+- Connector status
+- Rate limit configuration
+- Sync interval
+
+Reports:
+- Logo laporan
+- Footer laporan
+- Format default
+
+Jangan pernah menampilkan secret/API key secara plaintext.
+
+==================================================
+40. SECURITY
+==================================================
+
+Implementasikan:
+
+- Authentication
+- Authorization
+- Role-based access
+- Input validation
+- Server-side validation
+- Secure password handling melalui auth system
+- Protection terhadap unauthorized data access
+- Jangan expose credentials
+- Jangan expose API keys ke frontend
+- Gunakan HTTPS melalui hosting platform
+- Sanitasi data yang ditampilkan
+- Hindari XSS
+- Gunakan parameterized database access
+- Jangan menyimpan password plaintext
+- Audit perubahan penting
+
+==================================================
+41. PRIVACY DAN SCRAPING
+==================================================
+
+Untuk data media online:
+
+Prioritaskan API resmi jika tersedia.
+
+Untuk scraping:
+
+- Hormati robots.txt
+- Hormati Terms of Service
+- Gunakan rate limiting
+- Jangan melakukan scraping agresif
+- Simpan metadata yang diperlukan untuk monitoring
+- Selalu simpan URL sumber asli
+- Jangan mengklaim kepemilikan artikel
+- Jangan membuat artikel yang tidak ditemukan
+- Jika sumber tidak dapat diakses, simpan status error
+
+==================================================
+42. DATA DEMO
+==================================================
+
+Agar aplikasi dapat langsung didemonstrasikan tanpa integration eksternal, buat seed/demo data yang realistis.
+
+Buat minimal:
+
+20 SocialContent records
+50 NewsArticle records
+15 media online sources
+5 keyword
+3 keyword templates
+
+Gunakan tanggal dalam beberapa bulan terakhir.
+
+Data demo harus mencerminkan:
+- Positif
+- Netral
+- Negatif
+
+Gunakan data dummy yang jelas bukan klaim data aktual.
+
+Tambahkan badge/status:
+"Demo Data"
+
+Jika memungkinkan, sediakan Admin Settings:
+"Enable Demo Data"
+
+==================================================
+43. EMPTY STATE
+==================================================
+
+Jika belum ada data:
+
+Tampilkan pesan profesional seperti:
+
+"Belum ada data monitoring pada periode ini."
+
+Berikan CTA:
+
+"Mulai Monitoring"
+
+Jangan menampilkan chart kosong tanpa penjelasan.
+
+==================================================
+44. LOADING STATE
+==================================================
+
+Saat proses monitoring berjalan:
+
+Tampilkan progress indicator.
+
+Contoh:
+
+Mengambil data...
+Memproses artikel...
+Mendeteksi duplikat...
+Menganalisis tone...
+Membuat ringkasan...
+Menyiapkan hasil...
+
+==================================================
+45. ERROR HANDLING
+==================================================
+
+Jika API/scraper gagal:
+
+Jangan crash.
+
+Tampilkan:
+"Pengambilan data gagal."
+
+Detail:
+- sumber
+- waktu
+- error status jika aman ditampilkan
+
+Sediakan:
+"Coba Lagi"
+
+Catat error ke SyncLog.
+
+==================================================
+46. FILTER GLOBAL
+==================================================
+
+Komponen filter harus konsisten di seluruh aplikasi.
+
+Periode:
+- Hari ini
+- Minggu ini
+- Bulan ini
+- Tahun ini
+- Custom
+
+Custom:
+Tanggal awal
+Tanggal akhir
+
+Validasi tanggal.
+
+==================================================
+47. RESPONSIVE
+==================================================
+
+Desktop:
+Sidebar fixed/collapsible.
+
+Tablet:
+Sidebar collapsible.
+
+Mobile:
+Sidebar menjadi drawer.
+
+Tables:
+Gunakan horizontal scroll atau responsive card view.
+
+Charts harus responsive.
+
+==================================================
+48. ACCESSIBILITY
+==================================================
+
+Gunakan:
+- Label form yang jelas
+- Kontras warna yang baik
+- Keyboard-friendly interaction
+- Accessible buttons
+- Tooltips untuk metric yang kompleks
+- Jangan hanya menggunakan warna untuk menunjukkan status; gunakan icon/text/badge juga.
+
+==================================================
+49. METRIC NORMALIZATION
+==================================================
+
+Buat layer normalisasi metric.
+
+Platform dapat memiliki:
+Likes
+Comments
+Shares
+Saves
+Clicks
+Views
+Page Views
+Reach
+Impressions
+Sessions
+Engagement
+
+Normalisasi ke:
+- views
+- users
+- followers
+- interactions
+- reach
+- impressions
+- engagement
+- sessions
+
+Jika metric tidak tersedia:
+null/N/A
+
+Jangan mengisi data yang tidak tersedia dengan angka palsu.
+
+==================================================
+50. KPI APLIKASI
+==================================================
+
+Buat halaman atau section KPI:
+
+- Pengurangan waktu pembuatan laporan
+- Persentase data berhasil dikumpulkan
+- Persentase artikel berhasil diklasifikasikan
+- Akurasi klasifikasi tone berdasarkan human review
+- Jumlah laporan dibuat
+- Jumlah sumber media aktif
+- Jumlah user aktif
+
+==================================================
+51. HISTORICAL COMPARISON
+==================================================
+
+Jika data tersedia, buat fitur perbandingan:
+
+Periode saat ini vs periode sebelumnya.
+
+Metric:
+- Jumlah konten
+- Views
+- Interaksi
+- Jumlah berita
+- Positif
+- Netral
+- Negatif
+
+Tampilkan:
+Naik
+Turun
+Persentase perubahan
+
+Jika data pembanding tidak tersedia, tampilkan N/A.
+
+==================================================
+52. NEGATIVE NEWS ALERT
+==================================================
+
+Siapkan struktur untuk notifikasi berita negatif.
+
+Jika artikel baru memiliki Tone Final = Negative:
+
+Tampilkan indicator:
+"Berita Negatif Baru"
+
+Jika notification system tersedia, buat notifikasi kepada Admin/User Kehumasan.
+
+Jika belum tersedia, minimal tampilkan widget "Berita Negatif Terbaru" di dashboard.
+
+==================================================
+53. PERFORMANCE
+==================================================
+
+Dashboard harus menggunakan query/filter yang efisien.
+
+Jangan memuat seluruh artikel jika pagination diperlukan.
+
+Gunakan:
+- Pagination
+- Aggregation
+- Lazy loading jika relevan
+- Async processing
+- Background jobs untuk pekerjaan berat
+
+Export tidak boleh menyebabkan UI freeze jika asynchronous processing tersedia.
+
+==================================================
+54. DESIGN DETAIL
+==================================================
+
+Sidebar:
+
+Logo rumah sakit / placeholder logo
+SIKOM
+
+Dashboard
+
+Monitoring Media Informasi
+  Dashboard Media
+  Data Konten
+  Statistik
+  Perbandingan
+  Laporan
+
+Monitoring Media Online
+  Pencarian Berita
+  Hasil Berita
+  Analisis Tone
+  Statistik Media
+  Laporan
+
+Kata Kunci
+Sumber Media
+
+Admin:
+User Management
+Audit Log
+Pengaturan
+
+Header:
+Breadcrumb
+Judul halaman
+Period indicator
+User profile
+Logout
+
+==================================================
+55. DASHBOARD CARD STYLE
+==================================================
+
+Gunakan card modern dengan:
+
+Icon
+Label
+Large number
+Small comparison indicator
+
+Contoh:
+
+Total Berita
+125
++12% vs periode sebelumnya
+
+Berita Positif
+48
+38.4%
+
+Berita Netral
+62
+49.6%
+
+Berita Negatif
+15
+12%
+
+Gunakan data dinamis.
+
+==================================================
+56. TONE BADGES
+==================================================
+
+Positive:
+Badge hijau
+"Positif"
+
+Neutral:
+Badge abu/biru
+"Netral"
+
+Negative:
+Badge merah
+"Negatif"
+
+Confidence:
+High:
+>= 80
+
+Medium:
+60-79
+
+Low:
+< 60
+
+==================================================
+57. REPORT GENERATION WORKFLOW
+==================================================
+
+Saat user menekan Download:
+
+1. Ambil filter aktif.
+2. Ambil data sesuai filter.
+3. Generate summary.
+4. Generate chart.
+5. Generate table.
+6. Generate file.
+7. Simpan ReportExport.
+8. Tampilkan progress.
+9. Setelah selesai tampilkan tombol download.
+
+Jangan menghasilkan laporan berdasarkan seluruh database jika user sedang memilih periode/media tertentu.
+
+==================================================
+58. FINAL ACCEPTANCE CRITERIA
+==================================================
+
+Aplikasi dianggap berhasil jika:
+
+AUTH:
+- User dapat login
+- Role Admin/User berjalan
+- Unauthorized page tidak dapat diakses
+
+MEDIA INFORMATION:
+- User dapat memilih satu/beberapa media
+- User dapat memilih periode
+- Dashboard menampilkan summary
+- Grafik tampil
+- Data konten tampil
+- Statistik tampil
+- Perbandingan media tampil
+- Export tersedia
+
+MEDIA ONLINE:
+- User dapat memasukkan multiple keyword
+- User dapat memilih media
+- User dapat memilih periode
+- Artikel ditampilkan
+- Deduplication bekerja
+- Tone tersedia
+- Confidence tersedia
+- Ringkasan maksimal 70 kata
+- Filter/search/sorting bekerja
+- Tone dapat dikoreksi
+- Dashboard tone bekerja
+- Statistik media bekerja
+- Export tersedia
+
+ADMIN:
+- User management
+- Media management
+- Keyword management
+- Sync management
+- Audit log
+- Settings
+
+QUALITY:
+- Responsive
+- Loading states
+- Empty states
+- Error handling
+- Secure access
+- Database persistence
+
+==================================================
+59. PRIORITAS IMPLEMENTASI
+==================================================
+
+Jika seluruh fitur tidak dapat dibangun sekaligus, prioritaskan secara bertahap:
+
+PHASE 1 — MVP:
+
+1. Authentication
+2. Role Admin/User
+3. Database
+4. Dashboard
+5. Monitoring Media Online
+6. Multi-keyword
+7. Media filter
+8. Date filter
+9. NewsArticle database
+10. Deduplication
+11. Tone analysis
+12. Summary <=70 words
+13. Tone dashboard
+14. Human review
+15. Search/filter/sort
+16. PDF/XLSX/DOCX export jika supported
+
+PHASE 2:
+
+1. Website monitoring
+2. Instagram
+3. Facebook
+4. X
+5. Followers
+6. Views
+7. Interactions
+8. Media comparison
+9. Scheduler
+10. Sync log
+
+PHASE 3:
+
+1. AI topic detection
+2. Trend analysis
+3. Automatic monthly report
+4. Executive dashboard
+5. Negative news notification
+6. Historical comparison
+7. Benchmark
+8. Communication strategy recommendation
+
+==================================================
+60. INSTRUKSI PENTING UNTUK GENERATOR
+==================================================
+
+Jangan membuat aplikasi hanya sebagai visual prototype.
+
+Prioritaskan functionality.
+
+Semua halaman harus terhubung dengan database.
+
+Gunakan relational data yang benar.
+
+Jangan hardcode angka statistik dashboard.
+
+Semua summary dan chart harus berasal dari data database sesuai filter aktif.
+
+Jangan membuat fake API success.
+
+Jika external integration belum tersedia:
+- buat integration abstraction
+- buat configuration/status page
+- gunakan demo data
+- tampilkan status "Belum terhubung"
+- jangan mengarang data real
+
+Jangan mengarang artikel berita aktual.
+
+Jangan mengarang metric media sosial aktual.
+
+Untuk credential:
+- jangan expose secret ke frontend
+- gunakan secure server-side secret handling bila tersedia.
+
+Pastikan semua CRUD memiliki:
+- validation
+- loading state
+- success notification
+- error notification
+- confirmation untuk delete
+
+Pastikan semua perubahan penting masuk Audit Log.
+
+Gunakan Bahasa Indonesia di seluruh UI.
+
+Gunakan format tanggal Indonesia.
+
+Gunakan format angka Indonesia:
+1.250
+25.400
+1.250.000
+
+Gunakan format tanggal:
+DD MMM YYYY
+
+Contoh:
+26 Agustus 2026
+
+==================================================
+61. HASIL AKHIR YANG SAYA INGINKAN
+==================================================
+
+Bangun aplikasi lengkap "SIKOM — Sistem Informasi Monitoring Kehumasan" dengan:
+
+- Login
+- Dashboard
+- Monitoring Media Informasi
+- Monitoring Media Online
+- AI Tone Analysis
+- Ringkasan berita
+- Human review
+- Keyword management
+- Media source management
+- User management
+- Sync management
+- Audit log
+- Statistics
+- Charts
+- Executive summary
+- Historical comparison
+- Report generation
+- PDF
+- XLSX
+- DOCX
+- Responsive UI
+- Demo data
+- Empty/loading/error states
+
+Setelah aplikasi dibuat, pastikan navigasi antar halaman bekerja dan tidak ada tombol utama yang tidak memiliki fungsi.
+
+Mulai dengan membangun database schema, authentication, layout/sidebar, dan dashboard utama. Kemudian implementasikan Monitoring Media Online sebagai prioritas MVP, dilanjutkan fitur lainnya sesuai prioritas di atas.
+
+
+PROMPT KEDUA
+pada laporan monitoring media informasi  tampilkan semua jenis konten , story, reels, postingan foto/infografis. buat tombol agar dapat melihat konten
+
+PROMPT KETIGA
+Test ulang aplikasi ini dan pastikan semua fitur maupun perintah berjalan dnegan optimal termasuk hasil generateyang diinginkan. Jangan ubah logika aplikasi ini.
+
+PROMPT KEEMPAT
+integrasikan aplikasi ini dengan apify_api_uDH1VuTh1950a4k55rFQVj5Hj8fw6E2yLJIF untuk panel monitoring media online
+
+PROMPT KELIMA
+Approved: setting secrets (APIFY_API_TOKEN).
+
+PROMPT KEENAM
+Test ulang aplikasi ini dan pastikan semua fitur maupun perintah berjalan dnegan optimal termasuk hasil generateyang diinginkan. Jangan ubah logika aplikasi ini.
+
+
+PROMPT KETUJUH
+hubungkan integrasi scraping
+
+PROMPT KEDELAPAN
+Install the Apify MCP server in this client to run "apify/website-content-crawler" Actor (web scrapers, automations, and AI tools) directly from this chat.
+
+Server URL: https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler (keep it exact — query params pick the enabled tools)
+
+Find your client below and follow it:
+
+### Cursor
+If you can edit files: create/update ~/.cursor/mcp.json (global) or .cursor/mcp.json (project):
+
+{
+  "mcpServers": {
+    "apify": {
+      "url": "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler"
+    }
+  }
+}
+
+One-click install: cursor://anysphere.cursor-deeplink/mcp/install?name=apify&config=eyJuYW1lIjoiYXBpZnkiLCJ1cmwiOiJodHRwczovL21jcC5hcGlmeS5jb20vP3Rvb2xzPWFjdG9ycyUyQ2RvY3MlMkNhcGlmeSUyRndlYnNpdGUtY29udGVudC1jcmF3bGVyIn0%3D
+Then ask me to reload MCP (Settings → Features → MCP → enable Apify) and start OAuth sign-in.
+
+### VS Code
+Create .vscode/mcp.json, or run "MCP: Add Server" from the Command Palette:
+
+{
+  "servers": {
+    "apify": {
+      "type": "http",
+      "url": "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler"
+    }
+  }
+}
+
+One-click install: vscode:mcp/install?%7B%22name%22%3A%22apify%22%2C%22url%22%3A%22https%3A%2F%2Fmcp.apify.com%2F%3Ftools%3Dactors%252Cdocs%252Capify%252Fwebsite-content-crawler%22%7D
+
+### Claude Desktop
+UI steps: Settings (Ctrl/Cmd+,) → Connectors → Add → Add custom connector → Name "Apify", Server URL above → Add → Connect (OAuth). No config file needed. Don't try to edit claude_desktop_config.json because that folder is often blocked from direct file access.
+
+### Claude Code
+Run in terminal:
+
+claude mcp add apify "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler" -t http
+
+If you're running this from inside an active Claude Code session, tell me that new tools only load after this session restarts. Don't imply it'll work before that. `/mcp` cannot add a new server by URL, only manage/authenticate ones already added this way. After restarting, if it needs OAuth, run `/mcp` to authenticate.
+
+### Codex CLI & Codex Desktop app
+Run in terminal:
+
+codex mcp add apify --url "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler"
+
+Or add to ~/.codex/config.toml:
+
+[mcp_servers.apify]
+url = "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler"
+
+Then run: codex mcp login apify
+
+New tools only load after Codex restarts — don't attempt the Actor until after restart.
+
+### Claude.ai (web — cannot edit local config)
+UI steps: same as Claude Desktop above, then enable Apify in chat via + → Connectors.
+
+### ChatGPT (web — cannot edit local config)
+Easiest: add the official Apify app. Go to Plugins → Apps → search "Apify" → Add app. Then just ask for "apify/website-content-crawler" by name in chat.
+
+Alternative, only if you need this exact server URL, scoped tools, or a Bearer token to skip OAuth: first enable Developer mode via Settings → Apps → Advanced settings (or Settings → Security and login) — needs a Plus/Pro/Business/Enterprise/Education plan; on Business/Enterprise, an admin may need to allow custom MCP connectors first (Workspace Settings → Permissions & Roles → Connected Data). Then: Settings → Connectors → Create → Name "Apify", MCP Server URL above → Create. It's off by default in new chats — enable it each time via + → Apify.
+
+### Antigravity
+Paste into ~/.gemini/antigravity/mcp_config.json (MCP Store → Manage MCP Servers → View raw config):
+
+{
+  "mcpServers": {
+    "apify": {
+      "serverUrl": "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler"
+    }
+  }
+}
+
+### Kiro
+One-click install: kiro://kiro.mcp/add?name=apify&config=%7B%22url%22%3A%22https%3A%2F%2Fmcp.apify.com%2F%3Ftools%3Dactors%252Cdocs%252Capify%252Fwebsite-content-crawler%22%2C%22disabled%22%3Afalse%2C%22autoApprove%22%3A%5B%5D%7D
+Or use Cursor's JSON shape in Kiro's MCP settings.
+
+### Other MCP clients
+If it supports remote MCP by URL, use the Server URL above (OAuth on first use). If it needs a config file, try:
+
+{
+  "mcpServers": {
+    "apify": {
+      "url": "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler"
+    }
+  }
+}
+
+If only stdio is supported:
+
+npx -y mcp-remote "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler"
+
+If the environment can't open a browser for OAuth (fully headless), use a Bearer token instead: npx -y mcp-remote "https://mcp.apify.com/?tools=actors%2Cdocs%2Capify%2Fwebsite-content-crawler" --header "Authorization:Bearer <APIFY_TOKEN>", but only if I hand you the token myself; don't fetch or write it into config/commands on your own, some clients block that as a safety measure. Get a token at https://console.apify.com/settings/integrations.
+
+Steps:
+
+1. Follow the matching section above. Write config/run CLI for me if you can; otherwise give clear UI steps, then stop.
+
+2. Start OAuth sign-in now, don't wait for the first tool call. If OAuth isn't supported, send me to https://console.apify.com/settings/integrations for a token and tell me where to put it in config. Never ask me to paste a token here.
+
+3. Ask me to reload/restart the client, then confirm tools like "apify/website-content-crawler", search-actors, call-actor, and fetch-actor-details are available. If not, tell me what to check.
+
+4. Run "apify/website-content-crawler" now with this example input (adjust if it doesn't match my request):
+
+```json
+{
+  "startUrls": [
+    {
+      "url": "https://docs.apify.com/academy/scraping-basics-javascript"
+    }
+  ],
+  "crawlerType": "playwright:adaptive",
+  "includeUrlGlobs": [],
+  "excludeUrlGlobs": [],
+  "maxCrawlDepth": 20,
+  "maxCrawlPages": 9999999,
+  "useSitemaps": false,
+  "useLlmsTxt": false,
+  "respectRobotsTxtFile": true,
+  "keepUrlFragments": false,
+  "ignoreCanonicalUrl": false,
+  "proxyConfiguration": {
+    "useApifyProxy": true
+  },
+  "initialCookies": [],
+  "customHttpHeaders": {},
+  "signHttpRequests": false,
+  "initialConcurrency": 0,
+  "maxConcurrency": 200,
+  "requestTimeoutSecs": 60,
+  "minFileDownloadSpeedKBps": 128,
+  "maxRequestRetries": 3,
+  "maxSessionRotations": 10,
+  "ignoreHttpsErrors": false,
+  "dynamicContentWaitSecs": 10,
+  "waitForSelector": "",
+  "softWaitForSelector": "",
+  "maxScrollHeightPixels": 5000,
+  "removeCookieWarnings": true,
+  "blockMedia": true,
+  "expandIframes": true,
+  "clickElementsCssSelector": "[aria-expanded=\"false\"]",
+  "pageFunction": "",
+  "keepElementsCssSelector": "",
+  "removeElementsCssSelector": "nav, footer, script, style, noscript, svg, img[src^='data:'],\n[role=\"alert\"],\n[role=\"banner\"],\n[role=\"dialog\"],\n[role=\"alertdialog\"],\n[role=\"region\"][aria-label*=\"skip\" i],\n[aria-modal=\"true\"]",
+  "htmlTransformer": "readableText",
+  "readableTextCharThreshold": 100,
+  "aggressivePrune": false,
+  "debugMode": false,
+  "debugLog": false,
+  "storeSkippedUrls": false,
+  "saveHtml": false,
+  "saveHtmlAsFile": false,
+  "saveMarkdown": true,
+  "summarize": false,
+  "saveFiles": false,
+  "saveScreenshots": false,
+  "maxResults": 9999999,
+  "clientSideMinChangePercentage": 15,
+  "renderingTypeDetectionPercentage": 10,
+  "reuseStoredDetectionResults": false
+}
+```
+
+Or let me type my own request.
+
+5. Once the run finishes, fetch its dataset results (the get-dataset-items tool, or read the returned datasetId) and give me a concise summary, not a raw JSON dump.
+
+Docs: https://docs.apify.com/platform/integrations/mcp
+
+apify_api_AGGJnmVBtiWW6O5ZfAIV8ZRJ4PzTTG4toRMs
+
+
+crawling konten website (bukan hanya Google News), saya bisa tambahkan backend function di SIKOM yang menjalankan actor apify/website-content-crawler via token yang sudah tersimpan — hasilnya bisa disimpan ke database aplikasi seperti berita saat ini
+
+
+https://api.apify.com/v2/actor-runs/KiEEiJgzWUBBraeft?token=apify_api_uDH1VuTh1950a4k55rFQVj5Hj8fw6E2yLJIF

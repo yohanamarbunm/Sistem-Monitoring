@@ -46,12 +46,12 @@ export default function Layout() {
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <nav className="hidden sm:flex items-center gap-1.5 text-sm text-primary-foreground/70 min-w-0">
+              <nav className="hidden sm:flex items-center gap-1.5 text-sm text-primary-foreground min-w-0">
                 <Link to="/" className="hover:text-primary-foreground">Beranda</Link>
                 {crumbs.map((c, i) => (
                   <span key={i} className="inline-flex items-center gap-1.5">
                     <ChevronRight className="h-3.5 w-3.5 shrink-0" />
-                    <span className={i === crumbs.length - 1 ? "text-primary-foreground font-medium truncate" : "text-primary-foreground/75 truncate"}>{c}</span>
+                    <span className={i === crumbs.length - 1 ? "text-primary-foreground font-medium truncate" : "text-primary-foreground truncate"}>{c}</span>
                   </span>
                 ))}
               </nav>
@@ -60,7 +60,7 @@ export default function Layout() {
             <div className="flex items-center gap-3">
               <div className="hidden md:flex flex-col items-end leading-tight">
                 <span className="text-sm font-medium text-primary-foreground">{user?.full_name || user?.email || "Pengguna"}</span>
-                <span className="text-[11px] text-primary-foreground/70">{ROLE_LABEL[user?.role] || "-"}</span>
+                <span className="text-[11px] text-primary-foreground">{ROLE_LABEL[user?.role] || "-"}</span>
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-card/15 border border-primary-foreground/30 text-primary-foreground">
                 <UserIcon className="h-4 w-4" />
@@ -68,7 +68,7 @@ export default function Layout() {
               <button
                 onClick={handleLogout}
                 title="Keluar"
-                className="p-2 rounded-md text-primary-foreground/80 hover:bg-card/10 hover:text-primary-foreground"
+                className="p-2 rounded-md text-primary-foreground hover:bg-card/10"
               >
                 <LogOut className="h-4.5 w-4.5" />
               </button>
