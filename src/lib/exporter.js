@@ -52,7 +52,7 @@ export async function exportPDF(opts) {
   let y = 56;
 
   doc.setFont("helvetica", "bold"); doc.setFontSize(18);
-  doc.text("SIKOM — Sistem Informasi Monitoring Kehumasan", M, y);
+  doc.text("SIMHUM — Sistem Informasi Monitoring Kehumasan", M, y);
   y += 22;
   doc.setFont("helvetica", "normal"); doc.setFontSize(13);
   doc.text(title, M, y); y += 18;
@@ -104,7 +104,7 @@ export async function exportPDF(opts) {
   });
 
   doc.setFontSize(8); doc.setTextColor(120);
-  doc.text("Dokumen ini dihasilkan otomatis oleh SIKOM — RSUP H. Adam Malik Medan", M, 820);
+  doc.text("Dokumen ini dihasilkan otomatis oleh SIMHUM — RSUP H. Adam Malik Medan", M, 820);
 
   const fname = (fileName || "laporan") + ".pdf";
   doc.save(fname);
@@ -131,7 +131,7 @@ export async function exportDOCX(opts) {
   const { title, periode, executiveSummary, sections, tables, fileName } = opts;
   let html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>${title}</title>
   <style>body{font-family:Calibri,sans-serif;color:#1a2233}h1{font-size:20pt}h2{font-size:14pt;border-bottom:1px solid #ccc}table{border-collapse:collapse;width:100%;font-size:9pt}td,th{border:1px solid #999;padding:4px 6px}</style></head><body>`;
-  html += `<h1>SIKOM — Sistem Informasi Monitoring Kehumasan</h1>`;
+  html += `<h1>SIMHUM — Sistem Informasi Monitoring Kehumasan</h1>`;
   html += `<h2>${title}</h2>`;
   html += `<p><b>Periode:</b> ${periode}<br><b>Dibuat:</b> ${formatTanggalID(new Date(), true)}</p>`;
   if (executiveSummary) html += `<h2>Executive Summary</h2><p>${executiveSummary}</p>`;
@@ -145,7 +145,7 @@ export async function exportDOCX(opts) {
     t.rows.slice(1).forEach(r => html += "<tr>" + r.map(c => `<td>${c ?? ""}</td>`).join("") + "</tr>");
     html += "</table>";
   });
-  html += `<p style="font-size:8pt;color:#888;margin-top:24px">Dokumen dihasilkan otomatis oleh SIKOM — RSUP H. Adam Malik Medan</p>`;
+  html += `<p style="font-size:8pt;color:#888;margin-top:24px">Dokumen dihasilkan otomatis oleh SIMHUM — RSUP H. Adam Malik Medan</p>`;
   html += "</body></html>";
   const fname = (fileName || "laporan") + ".doc";
   download(fname, html, "application/msword");

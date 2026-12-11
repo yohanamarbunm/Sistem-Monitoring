@@ -14,11 +14,11 @@ import {
 import { useToast } from "@/components/ui/use-toast";
 
 const DEFAULTS = [
-  { key: "app_name", value: "SIKOM — Sistem Informasi Monitoring Kehumasan", description: "Nama aplikasi" },
+  { key: "app_name", value: "SIMHUM — Sistem Informasi Monitoring Kehumasan", description: "Nama aplikasi" },
   { key: "hospital_name", value: "RSUP H. Adam Malik Medan", description: "Nama rumah sakit" },
   { key: "default_timezone", value: "Asia/Jakarta", description: "Zona waktu default" },
   { key: "default_period", value: "30_hari", description: "Periode laporan default" },
-  { key: "report_footer", value: "Dokumen dihasilkan otomatis oleh SIKOM — RSUP H. Adam Malik Medan", description: "Footer laporan" },
+  { key: "report_footer", value: "Dokumen dihasilkan otomatis oleh SIMHUM — RSUP H. Adam Malik Medan", description: "Footer laporan" },
   { key: "report_format_default", value: "PDF", description: "Format laporan default" },
   { key: "ai_provider_status", value: "Tersedia (InvokeLLM)", description: "Status AI provider" },
   { key: "ai_model", value: "automatic", description: "Model AI" },
