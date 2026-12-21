@@ -2,32 +2,44 @@ import React from "react";
 import { Link, useLocation } from "@/lib/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import {
-  LayoutDashboard, Radio, Newspaper, Tags, Server, Users,
-  ScrollText, Settings, ShieldCheck, ChevronDown
+  LayoutDashboard,
+  Radio,
+  Newspaper,
+  Tags,
+  Server,
+  Users,
+  ScrollText,
+  Settings,
+  ShieldCheck,
+  ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { label: "Dashboard", to: "/", icon: LayoutDashboard, roles: ["admin", "user_kehumasan"] },
   {
-    label: "Monitoring Media Informasi", icon: Radio, roles: ["admin", "user_kehumasan"],
+    label: "Monitoring Media Informasi",
+    icon: Radio,
+    roles: ["admin", "user_kehumasan"],
     children: [
       { label: "Dashboard Media", to: "/media-monitoring?tab=dashboard" },
       { label: "Data Konten", to: "/media-monitoring?tab=content" },
       { label: "Statistik", to: "/media-monitoring?tab=stats" },
       { label: "Perbandingan Media", to: "/media-monitoring?tab=compare" },
       { label: "Laporan", to: "/media-monitoring?tab=report" },
-    ]
+    ],
   },
   {
-    label: "Monitoring Media Online", icon: Newspaper, roles: ["admin", "user_kehumasan"],
+    label: "Monitoring Media Online",
+    icon: Newspaper,
+    roles: ["admin", "user_kehumasan"],
     children: [
       { label: "Pencarian Berita", to: "/news-monitoring?tab=search" },
       { label: "Hasil Berita", to: "/news-monitoring?tab=results" },
       { label: "Analisis Tone", to: "/news-monitoring?tab=tone" },
       { label: "Statistik Media", to: "/news-monitoring?tab=stats" },
       { label: "Laporan", to: "/news-monitoring?tab=report" },
-    ]
+    ],
   },
   { label: "Kata Kunci", to: "/keywords", icon: Tags, roles: ["admin", "user_kehumasan"] },
   { label: "Sumber Media", to: "/media-sources", icon: Server, roles: ["admin"] },
@@ -51,7 +63,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
 
   const content = (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
-      <div className="flex items-center gap-3 px-5 py-5 border-b border-sidebar-border">
+      <div className="flex shrink-0 items-center gap-3 border-b border-sidebar-border px-5 py-5">
         <img
           src="/adam-malik-logo.png"
           alt=""
@@ -59,18 +71,22 @@ export default function Sidebar({ mobileOpen, onClose }) {
           className="h-10 w-10 shrink-0 rounded-lg bg-white p-1 object-contain"
         />
         <div className="min-w-0">
-          <p className="text-base font-bold tracking-wide text-primary-foreground leading-tight">SIMHUM</p>
-          <p className="text-[13px] leading-snug text-sidebar-foreground">Sistem Informasi Monitoring Kehumasan</p>
+          <p className="text-base font-bold tracking-wide text-primary-foreground leading-tight">
+            SIMHUM
+          </p>
+          <p className="text-[13px] leading-snug text-sidebar-foreground">
+            Sistem Informasi Monitoring Kehumasan
+          </p>
         </div>
       </div>
 
-      <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-1">
-        {NAV.filter(item => item.roles.includes(role)).map((item) => (
+      <nav className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-3 py-4">
+        {NAV.filter((item) => item.roles.includes(role)).map((item) => (
           <NavGroup key={item.label} item={item} isActive={isActive} />
         ))}
       </nav>
 
-      <div className="border-t border-sidebar-border px-4 py-3">
+      <div className="shrink-0 border-t border-sidebar-border px-4 py-3">
         <div className="flex items-center gap-2 text-[11px] text-sidebar-foreground">
           <ShieldCheck className="h-3.5 w-3.5" />
           <span>RSUP H. Adam Malik · v1.0</span>
@@ -81,16 +97,12 @@ export default function Sidebar({ mobileOpen, onClose }) {
 
   return (
     <>
-      <aside className="hidden lg:flex w-64 shrink-0 h-screen sticky top-0">
-        {content}
-      </aside>
+      <aside className="hidden lg:flex w-64 shrink-0 h-screen sticky top-0">{content}</aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-overlay/50" onClick={onClose} />
-          <aside className="absolute left-0 top-0 h-full w-72 shadow-xl">
-            {content}
-          </aside>
+          <aside className="absolute left-0 top-0 h-full w-72 shadow-xl">{content}</aside>
         </div>
       )}
     </>
@@ -103,38 +115,46 @@ function NavGroup({ item, isActive }) {
   const location = useLocation();
 
   React.useEffect(() => {
-    if (item.children && item.children.some(c => location.pathname === c.to.split("?")[0])) {
+    if (item.children && item.children.some((c) => location.pathname === c.to.split("?")[0])) {
       setOpen(true);
     }
-  }, [location.pathname]);
+  }, [item.children, location.pathname]);
 
   if (item.children) {
-    const parentActive = item.children.some(c => isActive(c.to));
+    const parentActive = item.children.some((c) => isActive(c.to));
     return (
-      <div>
+      <div className="border-b border-white/20 pb-2 last:border-0 last:pb-0">
         <button
-          onClick={() => setOpen(o => !o)}
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
           className={cn(
-            "w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-            parentActive ? "bg-sidebar-accent text-sidebar-accent-foreground" : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-primary-foreground"
+            "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+            parentActive
+              ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+              : "text-sidebar-foreground hover:bg-white/10 hover:text-primary-foreground",
           )}
         >
-          <Icon className="h-4.5 w-4.5 shrink-0" />
-          <span className="flex-1 text-left">{item.label}</span>
-          <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
+          <Icon className="h-5 w-5 shrink-0" />
+          <span className="flex-1 text-left leading-snug">{item.label}</span>
+          <ChevronDown
+            className={cn(
+              "h-4 w-4 shrink-0 transition-transform duration-200",
+              open && "rotate-180",
+            )}
+          />
         </button>
         {open && (
-          <div className="ml-4 mt-1 space-y-0.5 border-l border-sidebar-border pl-3">
-            {item.children.map(child => (
+          <div className="ml-4 mt-2 space-y-1 rounded-lg border border-white/15 border-l-2 border-l-white/30 bg-white/10 p-2">
+            {item.children.map((child) => (
               <Link
                 key={child.to}
                 to={child.to}
                 onClick={() => {}}
                 className={cn(
-                  "block rounded-md border-l-2 border-transparent px-3 py-2 text-[13px] transition-colors",
+                  "block rounded-md border-l-2 border-transparent px-3 py-2 text-[13px] leading-snug transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
                   isActive(child.to)
-                    ? "border-highlight bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                    : "text-sidebar-foreground hover:text-primary-foreground hover:bg-sidebar-accent/50"
+                    ? "border-l-[#ffb900] bg-white/25 font-semibold text-primary-foreground shadow-sm"
+                    : "text-sidebar-foreground hover:bg-white/15 hover:text-primary-foreground",
                 )}
               >
                 {child.label}
@@ -147,17 +167,19 @@ function NavGroup({ item, isActive }) {
   }
 
   return (
-    <Link
-      to={item.to}
-      className={cn(
-        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-        isActive(item.to)
-          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-          : "text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-primary-foreground"
-      )}
-    >
-      <Icon className="h-4.5 w-4.5 shrink-0" />
-      <span>{item.label}</span>
-    </Link>
+    <div className="border-b border-white/20 pb-2 last:border-0 last:pb-0">
+      <Link
+        to={item.to}
+        className={cn(
+          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70",
+          isActive(item.to)
+            ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm"
+            : "text-sidebar-foreground hover:bg-white/10 hover:text-primary-foreground",
+        )}
+      >
+        <Icon className="h-5 w-5 shrink-0" />
+        <span>{item.label}</span>
+      </Link>
+    </div>
   );
 }

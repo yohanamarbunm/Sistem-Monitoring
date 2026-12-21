@@ -1,8 +1,13 @@
 import React, { useState } from "react";
-import { formatAngkaID, formatTanggalID, toneLabel } from "@/lib/sikom";
+import { effectiveTone, formatAngkaID, formatTanggalID, toneLabel } from "@/lib/sikom";
 import ToneBadge from "@/components/sikom/ToneBadge";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ExternalLink, Pencil, Globe, Loader2 } from "lucide-react";
@@ -24,10 +29,40 @@ const METRICS = [
   { key: "users", label: "Users" },
 ];
 
-export default function NewsDetailDialog({ article, open, onOpenChange, onCorrectTone, onCrawlContent, mediaName }) {
+export default function NewsDetailDialog({
+  article,
+  open,
+  onOpenChange,
+  onCorrectTone,
+  onCrawlContent,
+  mediaName,
+}) {
   const [crawling, setCrawling] = useState(false);
   const [crawlMsg, setCrawlMsg] = useState("");
   if (!article) return null;
+
+  const currentTone = effectiveTone(article);
+  const needsReview =
+    !article.tone_reviewed &&
+    Boolean(
+      article.ai_raw_result?.needs_review ||
+      article.tone_analysis_status === "needs_review" ||
+      (currentTone && article.confidence_score != null && article.confidence_score < 60),
+    );
+  const statusText = article.tone_reviewed
+    ? "Sudah Direview"
+    : !currentTone
+      ? "Belum dianalisis"
+      : needsReview
+        ? "Perlu Review"
+        : "Terklasifikasi";
+  const rawReason = String(
+    article.tone_analysis_reason || article.ai_raw_result?.reason || "",
+  ).trim();
+  const displayReason =
+    !currentTone && /minimal\s*200\s*karakter/i.test(rawReason)
+      ? "Belum dianalisis; siap diklasifikasikan dengan aturan lokal."
+      : rawReason;
 
   const handleCrawl = async () => {
     setCrawling(true);
@@ -52,52 +87,86 @@ export default function NewsDetailDialog({ article, open, onOpenChange, onCorrec
 
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap gap-2">
-            <ToneBadge tone={article.tone} />
-            {article.tone_reviewed && <ToneBadge tone={article.tone_final} reviewed />}
+            <ToneBadge tone={currentTone} reviewed={article.tone_reviewed} />
             <span className="inline-flex items-center rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground">
               Confidence: {article.confidence_score ?? "N/A"}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/50 p-3">
-            <Info label="Tone AI" value={toneLabel(article.tone)} />
-            <Info label="Tone Final" value={article.tone_reviewed ? toneLabel(article.tone_final) : "Belum direview"} />
-            <Info label="Confidence" value={article.confidence_score != null ? `${article.confidence_score}/100` : "N/A"} />
+            <Info label="Tone lokal" value={toneLabel(article.tone)} />
+            <Info
+              label="Tone Final"
+              value={article.tone_reviewed ? toneLabel(article.tone_final) : "Belum direview"}
+            />
+            <Info
+              label="Confidence"
+              value={article.confidence_score != null ? `${article.confidence_score}/100` : "N/A"}
+            />
             <Info label="Reviewer" value={article.tone_reviewed_by || "-"} />
-            <Info label="Waktu Review" value={article.tone_reviewed_at ? formatTanggalID(article.tone_reviewed_at, true) : "-"} />
-            <Info label="Status" value={article.tone_reviewed ? "Sudah Direview" : "Perlu Review"} />
+            <Info
+              label="Waktu Review"
+              value={
+                article.tone_reviewed_at ? formatTanggalID(article.tone_reviewed_at, true) : "-"
+              }
+            />
+            <Info label="Status" value={statusText} />
           </div>
+
+          {displayReason && (
+            <p className="text-xs text-muted-foreground rounded-md border border-border bg-muted/30 px-3 py-2">
+              {displayReason}
+            </p>
+          )}
 
           <Section title="Kata Kunci">
             <div className="flex flex-wrap gap-1.5">
               {(article.kata_kunci || []).map((k, i) => (
-                <span key={i} className="rounded-md bg-primary/8 px-2 py-0.5 text-xs text-primary">{k}</span>
+                <span key={i} className="rounded-md bg-primary/8 px-2 py-0.5 text-xs text-primary">
+                  {k}
+                </span>
               ))}
-              {(!article.kata_kunci || article.kata_kunci.length === 0) && <span className="text-muted-foreground">-</span>}
+              {(!article.kata_kunci || article.kata_kunci.length === 0) && (
+                <span className="text-muted-foreground">-</span>
+              )}
             </div>
           </Section>
 
           <Section title="Analisis Isi (Ringkasan AI)">
-            <p className="text-foreground/90 leading-relaxed">{article.analisis_isi || "Ringkasan tidak tersedia karena isi artikel tidak dapat diakses."}</p>
+            <p className="text-foreground/90 leading-relaxed">
+              {article.analisis_isi ||
+                "Ringkasan tidak tersedia karena isi artikel tidak dapat diakses."}
+            </p>
           </Section>
 
           {article.isi && (
             <Section title="Isi Artikel / Metadata">
-              <p className="whitespace-pre-line text-muted-foreground leading-relaxed max-h-48 overflow-y-auto scrollbar-thin">{article.isi}</p>
+              <p className="whitespace-pre-line text-muted-foreground leading-relaxed max-h-48 overflow-y-auto scrollbar-thin">
+                {article.isi}
+              </p>
             </Section>
           )}
 
           <Section title="Topik">
             <div className="flex flex-wrap gap-1.5">
               {(article.topik || []).map((t, i) => (
-                <span key={i} className="rounded-md border border-border px-2 py-0.5 text-xs">{t}</span>
+                <span key={i} className="rounded-md border border-border px-2 py-0.5 text-xs">
+                  {t}
+                </span>
               ))}
-              {(!article.topik || article.topik.length === 0) && <span className="text-muted-foreground">-</span>}
+              {(!article.topik || article.topik.length === 0) && (
+                <span className="text-muted-foreground">-</span>
+              )}
             </div>
           </Section>
 
           {article.url && (
-            <a href={article.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline break-all">
+            <a
+              href={article.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline break-all"
+            >
               <ExternalLink className="h-3.5 w-3.5 shrink-0" /> {article.url}
             </a>
           )}
@@ -106,7 +175,11 @@ export default function NewsDetailDialog({ article, open, onOpenChange, onCorrec
         <DialogFooter className="gap-2 flex-wrap">
           {article.url && onCrawlContent && (
             <Button variant="outline" onClick={handleCrawl} disabled={crawling} className="gap-2">
-              {crawling ? <Loader2 className="h-4 w-4 animate-spin" /> : <Globe className="h-4 w-4" />}
+              {crawling ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Globe className="h-4 w-4" />
+              )}
               Ambil Isi Lengkap
             </Button>
           )}
@@ -139,7 +212,9 @@ function Info({ label, value }) {
 function Section({ title, children }) {
   return (
     <div>
-      <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h4>
+      <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {title}
+      </h4>
       {children}
     </div>
   );

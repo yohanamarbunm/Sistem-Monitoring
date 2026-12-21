@@ -37,7 +37,7 @@ export default function Layout() {
       <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 bg-primary text-primary-foreground border-b-2 border-highlight shadow-sm">
+        <header className="sticky top-0 z-30 bg-primary text-primary-foreground border-b-4 border-highlight shadow-sm">
           <div className="flex items-center justify-between px-4 lg:px-8 h-16">
             <div className="flex items-center gap-3 min-w-0">
               <button

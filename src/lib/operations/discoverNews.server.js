@@ -1,17 +1,34 @@
 import {
+  assessInstitutionalRelevance,
   deduplicateDiscoveredArticles,
   isPublicArticleUrl,
   isRelevantNews,
   normalizeArticleUrl,
+  normalizePublicationDate,
   parseGdeltArticles,
 } from "../news-discovery";
 import { crawlArticleUrls } from "./crawlArticleContentFromApify.server";
-import { searchNewsWithApify } from "./fetchNewsFromApify.server";
+import { resumeNewsWithApify, searchNewsWithApify } from "./apifyNewsProvider.server.js";
 
-const MAX_KEYWORDS = 10;
+const MAX_KEYWORDS = 50;
 const MAX_ARTICLES = 10;
 const MIN_ARTICLE_LENGTH = 200;
-
+const DEDUP_PAGE_SIZE = 1000;
+const MAX_DEDUP_SCAN_ROWS = 50000;
+const CRAWL_FAILURE_STATUSES = new Set([
+  "access_denied",
+  "rate_limited",
+  "upstream_error",
+  "timeout",
+  "too_large",
+  "extraction_failed",
+]);
+const RETRYABLE_CRAWL_STATUSES = new Set([
+  ...CRAWL_FAILURE_STATUSES,
+  "failed",
+  "waiting_for_configuration",
+  "summary_only",
+]);
 const SCOPE_QUERIES = {
   hospital: '("RSUP H. Adam Malik" OR "RSUP Adam Malik" OR "RS Adam Malik")',
   sumut: '("Sumatera Utara" OR Sumut OR Medan) AND (kesehatan OR "rumah sakit" OR pelayanan)',
@@ -33,7 +50,7 @@ function quoteTerm(value) {
   return `"${String(value).replace(/["\\]/g, " ").trim()}"`;
 }
 
-function buildQuery(keywords, scope) {
+export function buildQuery(keywords, scope) {
   const keywordQuery = `(${keywords.map(quoteTerm).join(" OR ")})`;
   const scopeQuery = SCOPE_QUERIES[scope];
   return scope === "hospital"
@@ -42,16 +59,14 @@ function buildQuery(keywords, scope) {
 }
 
 async function fetchWithTimeout(url, timeoutMs = 12000) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, {
-      headers: { "User-Agent": "SIKOM-NewsDiscovery/1.0", Accept: "application/json, application/rss+xml, text/xml" },
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timeout);
-  }
+  const { fetchPublicUrl } = await import("../server-url-safety.server");
+  return fetchPublicUrl(url, {
+    timeoutMs,
+    headers: {
+      "User-Agent": "SIKOM-NewsDiscovery/1.0",
+      Accept: "application/json, application/rss+xml, text/xml",
+    },
+  });
 }
 
 async function discoverWithGdelt(keywords, scope, dateFrom, dateTo) {
@@ -68,17 +83,51 @@ async function discoverWithGdelt(keywords, scope, dateFrom, dateTo) {
   if (!response.ok) throw new Error(`GDELT merespons HTTP ${response.status}`);
   const payload = await response.json();
   if (payload?.error) throw new Error(String(payload.error).slice(0, 200));
-  return parseGdeltArticles(payload, keywords);
+  return { articles: parseGdeltArticles(payload, keywords), status: "completed" };
 }
 
-async function discoverWithApify(keywords, dateFrom, dateTo, maxArticles) {
-  const maxPerQuery = Math.max(1, Math.ceil(maxArticles / keywords.length));
-  const result = await searchNewsWithApify({ keywords, dateFrom, dateTo, maxPerQuery });
-  return result.articles.map(article => ({
-    ...article,
-    sourceUrl: `https://${articleHost(article.url)}/`,
-    discoveredAt: null,
-  }));
+async function discoverWithApify(keywords, dateFrom, dateTo, maxPerQuery, resumeRuns) {
+  const result = resumeRuns
+    ? await resumeNewsWithApify({ resumeRuns, dateFrom, dateTo, maxPerQuery })
+    : await searchNewsWithApify({ keywords, dateFrom, dateTo, maxPerQuery });
+  const successfulRuns = result.runs.some(
+    (run) => run.status === "SUCCEEDED" && run.datasetStatus === "fetched",
+  );
+  const isRunning = result.runs.some((run) => run.status === "RUNNING");
+  const hasFailedRuns = result.runs.some(
+    (run) => run.status !== "SUCCEEDED" || run.datasetStatus !== "fetched" || run.truncated,
+  );
+  const status =
+    result.status ||
+    (isRunning
+      ? "running"
+      : !successfulRuns && result.runs.length > 0
+        ? result.runs.some((run) => ["POLL_ERROR", "STATUS_UNKNOWN", "READY"].includes(run.status))
+          ? "unknown"
+          : "failed"
+        : hasFailedRuns
+          ? "partial"
+          : "completed");
+  return {
+    articles: result.articles.map((article) => ({
+      ...article,
+      sourceUrl: `https://${articleHost(article.url)}/`,
+    })),
+    runs: result.runs,
+    truncated: result.truncated,
+    status,
+    error:
+      result.error ||
+      (status === "running"
+        ? "Sebagian actor masih berjalan; hasil Apify belum lengkap."
+        : status === "unknown"
+          ? "Status sebagian actor tidak dapat diverifikasi; hasil Apify belum lengkap."
+          : status === "partial"
+            ? "Sebagian keyword gagal atau dataset terpotong; hasil Apify tidak lengkap."
+            : status === "failed"
+              ? "Semua keyword Apify gagal atau belum menghasilkan dataset."
+              : ""),
+  };
 }
 
 function articleHost(value) {
@@ -87,6 +136,15 @@ function articleHost(value) {
   } catch {
     return "";
   }
+}
+
+function safeDisplayText(value, fallback, maxLength) {
+  const text = String(value || "")
+    .replace(/\p{Cc}/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+  return text || fallback;
 }
 
 function withinDateRange(value, dateFrom, dateTo) {
@@ -99,91 +157,141 @@ function withinDateRange(value, dateFrom, dateTo) {
 }
 
 function dateOnly(value) {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  return normalizePublicationDate(value);
 }
 
 async function resolveMediaSources(articles, base44) {
   const existingSources = await base44.entities.MediaSource.list("nama_media", 1000);
   const sourceByHost = new Map();
   for (const source of existingSources || []) {
+    if (source.tipe_media !== "Media Online" || source.status !== "Active") continue;
     const host = articleHost(source.url);
     if (host) sourceByHost.set(host, source);
   }
 
-  const unknownHosts = [...new Set(articles
-    .map(article => articleHost(article.sourceUrl || article.url))
-    .filter(host => host && !sourceByHost.has(host)))];
-  const errors = [];
-  let added = 0;
-  if (unknownHosts.length === 0) return { sourceByHost, added, errors };
-
-  const { data: isAdmin, error: roleError } = await base44.supabase.rpc("has_role", {
-    _user_id: base44.userId,
-    _role: "admin",
-  });
-  if (roleError) {
-    errors.push(`Tidak dapat memeriksa hak admin: ${roleError.message}`);
-    return { sourceByHost, added, errors };
+  const sourceCandidates = new Map();
+  for (const article of articles) {
+    const url = normalizeArticleUrl(article.url);
+    if (!url || !isPublicArticleUrl(url)) continue;
+    const host = articleHost(url);
+    if (!host || sourceByHost.has(host) || sourceCandidates.has(host)) continue;
+    sourceCandidates.set(host, {
+      host,
+      suggestedName: safeDisplayText(article.mediaName, host, 120),
+    });
   }
-  if (!isAdmin) {
-    errors.push("Sumber baru tidak didaftarkan karena penambahan sumber hanya tersedia untuk admin.");
-    return { sourceByHost, added, errors };
-  }
-
-  for (const host of unknownHosts) {
-    const candidate = articles.find(article => articleHost(article.sourceUrl || article.url) === host);
-    const name = String(candidate?.mediaName || host).slice(0, 200);
-    try {
-      const source = await base44.entities.MediaSource.create({
-        nama_media: name,
-        tipe_media: "Media Online",
-        url: `https://${host}`,
-        status: "Active",
-        sync_status: "Never",
-        is_demo: false,
-      });
-      sourceByHost.set(host, source);
-      added += 1;
-    } catch (error) {
-      errors.push(`${host}: ${error.message}`);
-    }
-  }
-  return { sourceByHost, added, errors };
+  return { sourceByHost, sourceCandidates: [...sourceCandidates.values()] };
 }
 
-function articleStatus(candidate, status, reason = "", id = undefined) {
+async function loadExistingArticleUrls(base44) {
+  const existingByUrl = new Map();
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await base44.supabase
+      .from("news_articles")
+      .select("id,url")
+      .order("id", { ascending: true })
+      .range(offset, offset + DEDUP_PAGE_SIZE - 1);
+    if (error) throw new Error(`Pemeriksaan duplikasi gagal: ${error.message}`);
+
+    const rows = data || [];
+    for (const article of rows) {
+      const normalizedUrl = normalizeArticleUrl(article.url);
+      if (normalizedUrl) existingByUrl.set(normalizedUrl, article);
+    }
+
+    if (rows.length < DEDUP_PAGE_SIZE) return existingByUrl;
+    offset += rows.length;
+    if (offset >= MAX_DEDUP_SCAN_ROWS) {
+      const { data: extraRows, error: pageError } = await base44.supabase
+        .from("news_articles")
+        .select("id,url")
+        .order("id", { ascending: true })
+        .range(offset, offset);
+      if (pageError) throw new Error(`Pemeriksaan duplikasi gagal: ${pageError.message}`);
+      if (extraRows?.length) {
+        throw new Error(
+          `Pemeriksaan duplikasi dihentikan setelah ${MAX_DEDUP_SCAN_ROWS} artikel; tidak ada artikel yang disimpan.`,
+        );
+      }
+      return existingByUrl;
+    }
+  }
+}
+
+function articleStatus(candidate, status, reason = "", id = undefined, dates = {}) {
+  const hasId =
+    (typeof id === "string" && id.trim().length > 0) ||
+    (typeof id === "number" && Number.isFinite(id));
   return {
-    title: candidate.title,
-    mediaName: candidate.mediaName || articleHost(candidate.url),
+    title: safeDisplayText(candidate.title, articleHost(candidate.url), 500),
+    mediaName: safeDisplayText(candidate.mediaName, articleHost(candidate.url), 120),
     url: candidate.url,
     provider: candidate.providers?.join(", ") || candidate.provider,
     status,
+    publishedAt: dateOnly(dates.publishedAt) || dateOnly(candidate.publishedAt),
+    discoveredAt: dates.discoveredAt ?? candidate.discoveredAt ?? null,
+    crawledAt: dates.crawledAt ?? null,
+    ...(dates.contentExtracted ? { contentExtracted: true } : {}),
     ...(reason ? { reason: String(reason).slice(0, 240) } : {}),
-    ...(id ? { id } : {}),
+    ...(hasId ? { id } : {}),
   };
 }
 
-export default async function discoverNews(req, base44) {
+function getRetryCandidates(input, keywords) {
+  if (!Array.isArray(input) || input.length === 0 || input.length > MAX_ARTICLES) {
+    throw new Error(`Jumlah kandidat crawling ulang harus antara 1 dan ${MAX_ARTICLES}.`);
+  }
+  return input.map((candidate) => {
+    const url = normalizeArticleUrl(candidate?.url);
+    if (!RETRYABLE_CRAWL_STATUSES.has(candidate?.status) || !url || !isPublicArticleUrl(url)) {
+      throw new Error("Kandidat crawling ulang tidak valid atau tidak memenuhi syarat.");
+    }
+    return {
+      title: safeDisplayText(candidate.title, articleHost(url), 500),
+      url,
+      mediaName: safeDisplayText(candidate.mediaName, articleHost(url), 120),
+      provider: safeDisplayText(candidate.provider, "Hasil pencarian tersimpan di halaman", 120),
+      keywords,
+      publishedAt: dateOnly(candidate.publishedAt),
+      discoveredAt: candidate.discoveredAt || null,
+    };
+  });
+}
+
+export default async function discoverNews(req, base44, { providerSelection = "both" } = {}) {
   try {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json();
     const rawKeywords = Array.isArray(body?.keywords) ? body.keywords : [];
-    const keywords = [...new Set(rawKeywords
-      .filter(value => typeof value === "string")
-      .map(value => value.trim())
-      .filter(Boolean))];
+    const keywords = [
+      ...new Set(
+        rawKeywords
+          .filter((value) => typeof value === "string")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    ];
     if (keywords.length === 0) {
-      return Response.json({ error: "Tambahkan minimal satu kata kunci pencarian." }, { status: 400 });
+      return Response.json(
+        { error: "Tambahkan minimal satu kata kunci pencarian." },
+        { status: 400 },
+      );
     }
     if (keywords.length > MAX_KEYWORDS) {
-      return Response.json({ error: `Maksimal ${MAX_KEYWORDS} kata kunci per pencarian.` }, { status: 400 });
+      return Response.json(
+        { error: `Maksimal ${MAX_KEYWORDS} kata kunci per pencarian.` },
+        { status: 400 },
+      );
     }
-    if (keywords.some(keyword => keyword.length > 120)) {
-      return Response.json({ error: "Kata kunci tidak boleh lebih dari 120 karakter." }, { status: 400 });
+    if (keywords.some((keyword) => keyword.length > 120)) {
+      return Response.json(
+        { error: "Kata kunci tidak boleh lebih dari 120 karakter." },
+        { status: 400 },
+      );
     }
 
     const scope = ["hospital", "sumut", "national"].includes(body.scope) ? body.scope : "hospital";
@@ -193,60 +301,115 @@ export default async function discoverNews(req, base44) {
       return Response.json({ error: "Format rentang tanggal tidak valid." }, { status: 400 });
     }
     if (dateFrom && dateTo && dateFrom > dateTo) {
-      return Response.json({ error: "Tanggal awal tidak boleh melewati tanggal akhir." }, { status: 400 });
+      return Response.json(
+        { error: "Tanggal awal tidak boleh melewati tanggal akhir." },
+        { status: 400 },
+      );
     }
-    const maxArticles = Math.min(Math.max(Number(body.maxArticles) || MAX_ARTICLES, 1), MAX_ARTICLES);
-
-    const providerResults = await Promise.allSettled([
-      discoverWithGdelt(keywords, scope, dateFrom, dateTo),
-      discoverWithApify(keywords, dateFrom, dateTo, maxArticles),
-    ]);
+    const maxArticles = Math.min(
+      Math.max(Number(body.maxArticles) || MAX_ARTICLES, 1),
+      MAX_ARTICLES,
+    );
+    const maxPerQuery = Math.min(
+      Math.max(Number(body.maxPerQuery) || Math.ceil(maxArticles / keywords.length), 1),
+      100,
+    );
+    const retryOnly = body.retryCandidates !== undefined;
+    const retryCandidates = retryOnly ? getRetryCandidates(body.retryCandidates, keywords) : null;
+    const providerJobs = retryOnly
+      ? []
+      : providerSelection === "apify"
+        ? [
+            {
+              name: "Apify Google News",
+              run: () =>
+                discoverWithApify(
+                  keywords,
+                  dateFrom,
+                  dateTo,
+                  maxPerQuery,
+                  Array.isArray(body.resumeRuns) ? body.resumeRuns : null,
+                ),
+            },
+          ]
+        : [
+            { name: "GDELT", run: () => discoverWithGdelt(keywords, scope, dateFrom, dateTo) },
+            {
+              name: "Apify Google News",
+              run: () => discoverWithApify(keywords, dateFrom, dateTo, maxPerQuery),
+            },
+          ];
+    const providerResults = retryOnly
+      ? []
+      : await Promise.allSettled(providerJobs.map((provider) => provider.run()));
     const providers = providerResults.map((result, index) => {
-      const name = index === 0 ? "GDELT" : "Apify Google News";
+      const name = providerJobs[index].name;
       if (result.status === "rejected") {
-        return { name, status: "failed", found: 0, error: result.reason?.message || "Provider tidak dapat diakses." };
+        return {
+          name,
+          status: "failed",
+          found: 0,
+          error: result.reason?.message || "Provider tidak dapat diakses.",
+        };
       }
-      return { name, status: "completed", found: result.value.length };
+      return {
+        name,
+        status: result.value.status || "completed",
+        found: result.value.articles.length,
+        ...(result.value.error ? { error: result.value.error } : {}),
+        ...(result.value.runs ? { keywords: result.value.runs } : {}),
+        ...(result.value.truncated ? { truncated: true } : {}),
+      };
     });
-    const successfulProviders = providerResults.filter(result => result.status === "fulfilled");
-    if (successfulProviders.length === 0) {
+    const successfulProviders = retryOnly
+      ? [{ status: "fulfilled", value: { articles: retryCandidates } }]
+      : providerResults.filter(
+          (result) =>
+            result.status === "fulfilled" &&
+            ["completed", "partial", "running"].includes(result.value.status),
+        );
+    if (
+      !retryOnly &&
+      successfulProviders.length === 0 &&
+      providers.every((provider) => provider.status === "failed")
+    ) {
       return Response.json({
+        status: "failed",
         error: "Semua provider pencarian gagal. Tidak ada artikel yang disimpan.",
         providers,
         articles: [],
         found: 0,
+        crawled: 0,
         created: 0,
         skipped: 0,
         failed: 0,
-      }, { status: 502 });
+      });
     }
 
-    const articlesByProvider = successfulProviders.map(result => result.value);
+    const articlesByProvider = successfulProviders.map((result) => result.value.articles);
     const interleavedArticles = [];
-    for (let index = 0; articlesByProvider.some(articles => index < articles.length); index += 1) {
+    for (
+      let index = 0;
+      articlesByProvider.some((articles) => index < articles.length);
+      index += 1
+    ) {
       for (const articles of articlesByProvider) {
         if (articles[index]) interleavedArticles.push(articles[index]);
       }
     }
-    const discovered = deduplicateDiscoveredArticles(interleavedArticles)
-      .filter(article => isPublicArticleUrl(article.url));
-    const existing = await base44.entities.NewsArticle.list("-tanggal", 1000);
-    const existingByUrl = new Map();
-    for (const article of existing || []) {
-      const normalizedUrl = normalizeArticleUrl(article.url);
-      if (normalizedUrl) existingByUrl.set(normalizedUrl, article);
-    }
+    const discovered = deduplicateDiscoveredArticles(interleavedArticles).filter((article) =>
+      isPublicArticleUrl(article.url),
+    );
+    const existingByUrl = await loadExistingArticleUrls(base44);
 
     const statuses = [];
     const candidates = [];
     for (const article of discovered) {
-      if (article.discoveredAt && !withinDateRange(article.discoveredAt, dateFrom, dateTo)) {
-        statuses.push(articleStatus(article, "out_of_range", "Tanggal penemuan berada di luar rentang pencarian."));
-        continue;
-      }
       const existingArticle = existingByUrl.get(normalizeArticleUrl(article.url));
       if (existingArticle) {
-        statuses.push(articleStatus(article, "duplicate", "Artikel sudah ada di database.", existingArticle.id));
+        statuses.push(
+          articleStatus(article, "duplicate", "Artikel sudah ada di database.", existingArticle.id),
+        );
       } else {
         candidates.push(article);
       }
@@ -254,115 +417,375 @@ export default async function discoverNews(req, base44) {
 
     const crawlCandidates = candidates.slice(0, maxArticles);
     for (const article of candidates.slice(maxArticles)) {
-      statuses.push(articleStatus(article, "not_crawled", `Batas ${maxArticles} artikel per pencarian tercapai.`));
+      statuses.push(
+        articleStatus(
+          article,
+          "not_crawled",
+          `Batas ${maxArticles} artikel per pencarian tercapai.`,
+        ),
+      );
     }
 
     let crawledItems = [];
     let crawlError = "";
+    let crawledAt = null;
     if (crawlCandidates.length > 0) {
       try {
-        crawledItems = await crawlArticleUrls(crawlCandidates.map(article => article.url));
+        crawledItems = await crawlArticleUrls(crawlCandidates.map((article) => article.url));
       } catch (error) {
-        crawlError = error.message || "Crawling tidak dapat dijalankan.";
+        crawlError = error.message || "Ekstraksi artikel tidak dapat dijalankan.";
+      } finally {
+        crawledAt = new Date().toISOString();
       }
     }
 
+    const sourceRegistration = await resolveMediaSources(
+      [
+        ...discovered,
+        ...crawledItems.map((item) => ({
+          url: item.canonicalUrl || item.url,
+          mediaName: item.title,
+        })),
+      ],
+      base44,
+    );
     const extractedArticles = [];
+    const seenCanonicalUrls = new Set();
     for (let index = 0; index < crawlCandidates.length; index += 1) {
       const candidate = crawlCandidates[index];
       const normalizedCandidateUrl = normalizeArticleUrl(candidate.url);
-      const item = crawledItems.find(result => result.url === normalizedCandidateUrl);
-      if (crawlError || !item?.text || item.text.length < MIN_ARTICLE_LENGTH) {
-        statuses.push(articleStatus(candidate, "failed", crawlError || "Isi artikel tidak berhasil diekstrak."));
+      const matchingItems = crawledItems.filter(
+        (result) => result.matchable !== false && result.requestedUrl === normalizedCandidateUrl,
+      );
+      if (crawlError || matchingItems.length !== 1) {
+        statuses.push(
+          articleStatus(
+            candidate,
+            "failed",
+            crawlError ||
+              (matchingItems.length > 1
+                ? "Lebih dari satu hasil crawler cocok dengan URL awal; hasil tidak dipasangkan."
+                : "Hasil crawler tidak memiliki identitas URL awal yang cocok; hasil tidak dipasangkan."),
+            undefined,
+            { crawledAt },
+          ),
+        );
+        continue;
+      }
+      const item = matchingItems[0];
+      if (item.status === "summary_only") {
+        statuses.push(
+          articleStatus(
+            candidate,
+            "summary_only",
+            "Hanya ringkasan halaman yang ditemukan; ringkasan tidak disimpan sebagai isi artikel.",
+            undefined,
+            {
+              publishedAt: dateOnly(item.publishedAt) || dateOnly(candidate.publishedAt),
+              crawledAt,
+            },
+          ),
+        );
+        continue;
+      }
+      if (item.status && item.status !== "extracted") {
+        const status = CRAWL_FAILURE_STATUSES.has(item.status) ? item.status : "failed";
+        statuses.push(
+          articleStatus(
+            candidate,
+            status,
+            item.error || "Isi artikel gagal diekstrak.",
+            undefined,
+            { crawledAt },
+          ),
+        );
+        continue;
+      }
+      if (!item?.text || item.text.trim().length < MIN_ARTICLE_LENGTH) {
+        statuses.push(
+          articleStatus(candidate, "failed", "Isi artikel tidak berhasil diekstrak.", undefined, {
+            crawledAt,
+          }),
+        );
         continue;
       }
 
-      const articleUrl = normalizeArticleUrl(item.canonicalUrl || item.url || candidate.url);
-      if (!isPublicArticleUrl(articleUrl)) {
-        statuses.push(articleStatus(candidate, "failed", "URL kanonis bukan website publik yang valid."));
+      const articleUrl = normalizeArticleUrl(item.canonicalUrl || item.url);
+      const contentExtracted = { crawledAt, contentExtracted: true };
+      if (
+        !item.url ||
+        !isPublicArticleUrl(item.url) ||
+        !articleUrl ||
+        !isPublicArticleUrl(articleUrl)
+      ) {
+        statuses.push(
+          articleStatus(
+            candidate,
+            "failed",
+            "URL kanonis bukan website publik yang valid.",
+            undefined,
+            contentExtracted,
+          ),
+        );
         continue;
       }
-      const publishedAt = dateOnly(item.publishedAt) || dateOnly(candidate.publishedAt);
-      if (!publishedAt || !withinDateRange(publishedAt, dateFrom, dateTo)) {
-        statuses.push(articleStatus(candidate, "failed", "Tanggal publikasi tidak tersedia atau di luar rentang pencarian."));
-        continue;
-      }
-
-      const title = String(item.title || candidate.title).trim().slice(0, 500);
-      const content = String(item.text).trim().slice(0, 15000);
-      const mediaName = String(candidate.mediaName || articleHost(articleUrl)).slice(0, 200);
-      if (!isRelevantNews({ title, summary: candidate.summary, content, mediaName }, keywords, scope)) {
-        statuses.push(articleStatus(candidate, "irrelevant", "Konten tidak memenuhi filter relevansi."));
-        continue;
-      }
-
       const normalizedUrl = normalizeArticleUrl(articleUrl);
       if (existingByUrl.has(normalizedUrl)) {
-        statuses.push(articleStatus({ ...candidate, url: normalizedUrl }, "duplicate", "URL kanonis sudah ada di database.", existingByUrl.get(normalizedUrl).id));
+        statuses.push(
+          articleStatus(
+            { ...candidate, url: normalizedUrl },
+            "duplicate",
+            "URL kanonis sudah ada di database.",
+            existingByUrl.get(normalizedUrl).id,
+            {
+              publishedAt: dateOnly(item.publishedAt) || dateOnly(candidate.publishedAt),
+              ...contentExtracted,
+            },
+          ),
+        );
+        continue;
+      }
+      if (seenCanonicalUrls.has(normalizedUrl)) {
+        statuses.push(
+          articleStatus(
+            { ...candidate, url: normalizedUrl },
+            "duplicate",
+            "URL kanonis sudah diproses untuk kandidat lain dalam pencarian ini.",
+            undefined,
+            contentExtracted,
+          ),
+        );
+        continue;
+      }
+      seenCanonicalUrls.add(normalizedUrl);
+
+      const publishedAt = dateOnly(item.publishedAt) || dateOnly(candidate.publishedAt);
+      if (!publishedAt) {
+        statuses.push(
+          articleStatus(
+            candidate,
+            "date_unverified",
+            "Tanggal publikasi tidak tersedia; kandidat tidak disimpan karena kolom tanggal wajib diisi.",
+            undefined,
+            contentExtracted,
+          ),
+        );
+        continue;
+      }
+      if (!withinDateRange(publishedAt, dateFrom, dateTo)) {
+        statuses.push(
+          articleStatus(
+            candidate,
+            "out_of_range",
+            "Tanggal publikasi berada di luar rentang pencarian.",
+            undefined,
+            { publishedAt, ...contentExtracted },
+          ),
+        );
         continue;
       }
 
-      const sourceHost = articleHost(candidate.sourceUrl || articleUrl);
+      const title = String(item.title || candidate.title)
+        .trim()
+        .slice(0, 500);
+      const content = String(item.text).trim().slice(0, 15000);
+      const mediaName = String(candidate.mediaName || articleHost(articleUrl)).slice(0, 200);
+      const institutional = assessInstitutionalRelevance(
+        `${title} ${candidate.summary || ""} ${content} ${mediaName}`,
+      );
+      if (institutional.level === "not_relevant") {
+        statuses.push(
+          articleStatus(candidate, "irrelevant", institutional.reason, undefined, {
+            publishedAt,
+            ...contentExtracted,
+          }),
+        );
+        continue;
+      }
+      if (
+        !isRelevantNews({ title, summary: candidate.summary, content, mediaName }, keywords, scope)
+      ) {
+        statuses.push(
+          articleStatus(
+            candidate,
+            "irrelevant",
+            "Konten tidak memenuhi filter relevansi.",
+            undefined,
+            {
+              publishedAt,
+              ...contentExtracted,
+            },
+          ),
+        );
+        continue;
+      }
+
+      const sourceHost = articleHost(articleUrl);
+      const registeredSource = sourceRegistration.sourceByHost.get(sourceHost);
+      const aiRawResult = {
+        institutional_relevance: institutional.level,
+        institutional_evidence: institutional.evidence,
+        institutional_reason: institutional.reason,
+        needs_institutional_review: institutional.level === "uncertain",
+      };
       extractedArticles.push({
         candidate,
         normalizedUrl,
         sourceHost,
+        publishedAt,
+        crawledAt,
         data: {
           judul: title,
           url: normalizedUrl,
           tanggal: publishedAt,
           isi: content,
-          media_name: mediaName,
-          media_source_id: null,
+          media_name: registeredSource?.nama_media || sourceHost,
+          media_source_id: registeredSource?.id || null,
           kata_kunci: candidate.keywords,
+          ai_raw_result: aiRawResult,
           is_demo: false,
         },
       });
-      existingByUrl.set(normalizedUrl, { id: "" });
     }
 
-    let sourceRegistration = { sourceByHost: new Map(), added: 0, errors: [] };
     if (extractedArticles.length > 0) {
-      try {
-        sourceRegistration = await resolveMediaSources(extractedArticles.map(article => ({
-          mediaName: article.data.media_name,
-          sourceUrl: article.candidate.sourceUrl || article.data.url,
-          url: article.data.url,
-        })), base44);
-        for (const article of extractedArticles) {
-          const source = sourceRegistration.sourceByHost.get(article.sourceHost);
-          if (source) article.data.media_source_id = source.id;
+      for (const article of extractedArticles) {
+        const source = sourceRegistration.sourceByHost.get(article.sourceHost);
+        if (source) {
+          article.data.media_name = source.nama_media;
+          article.data.media_source_id = source.id;
         }
-      } catch (error) {
-        sourceRegistration.errors.push(`Sumber media: ${error.message}`);
       }
     }
 
     let createdRows = [];
     if (extractedArticles.length > 0) {
-      createdRows = await base44.entities.NewsArticle.bulkCreate(extractedArticles.map(article => article.data));
-      const savedByUrl = new Map((createdRows || []).map(article => [normalizeArticleUrl(article.url), article]));
-      for (const article of extractedArticles) {
-        const saved = savedByUrl.get(article.normalizedUrl);
-        statuses.push(articleStatus({ ...article.candidate, url: article.normalizedUrl }, "saved", "Isi artikel berhasil diekstrak dan disimpan.", saved?.id));
+      try {
+        createdRows = await base44.entities.NewsArticle.bulkCreate(
+          extractedArticles.map((article) => article.data),
+        );
+      } catch (error) {
+        for (const article of extractedArticles) {
+          statuses.push(
+            articleStatus(
+              { ...article.candidate, url: article.normalizedUrl },
+              "save_failed",
+              error.message || "Penyimpanan artikel gagal.",
+              undefined,
+              {
+                publishedAt: article.publishedAt,
+                crawledAt: article.crawledAt,
+                contentExtracted: true,
+              },
+            ),
+          );
+        }
+      }
+
+      const savedRowsByUrl = new Map();
+      const invalidReturnedRows = new Set();
+      if (Array.isArray(createdRows)) {
+        for (const row of createdRows) {
+          const normalizedUrl = normalizeArticleUrl(row?.url);
+          const hasId =
+            (typeof row?.id === "string" && row.id.trim().length > 0) ||
+            (typeof row?.id === "number" && Number.isFinite(row.id));
+          if (!normalizedUrl || !hasId) continue;
+          if (savedRowsByUrl.has(normalizedUrl)) {
+            invalidReturnedRows.add(normalizedUrl);
+          } else {
+            savedRowsByUrl.set(normalizedUrl, row);
+          }
+        }
+      }
+
+      if (statuses.filter((article) => article.status === "save_failed").length === 0) {
+        for (const article of extractedArticles) {
+          const saved = savedRowsByUrl.get(article.normalizedUrl);
+          const isUnambiguousMatch = saved && !invalidReturnedRows.has(article.normalizedUrl);
+          statuses.push(
+            articleStatus(
+              { ...article.candidate, url: article.normalizedUrl },
+              isUnambiguousMatch ? "saved" : "save_unverified",
+              isUnambiguousMatch
+                ? "Isi artikel berhasil diekstrak dan disimpan."
+                : "Hasil insert tidak mengembalikan tepat satu baris dengan URL dan ID yang cocok; status penyimpanan tidak dapat diverifikasi.",
+              isUnambiguousMatch ? saved.id : undefined,
+              {
+                publishedAt: article.publishedAt,
+                crawledAt: article.crawledAt,
+                contentExtracted: true,
+              },
+            ),
+          );
+        }
       }
     }
 
-    const failed = statuses.filter(article => article.status === "failed").length;
-    const skipped = statuses.filter(article => article.status === "duplicate").length;
-    const irrelevant = statuses.filter(article => article.status === "irrelevant").length;
-    const outOfRange = statuses.filter(article => article.status === "out_of_range").length;
+    const failed = statuses.filter(
+      (article) =>
+        CRAWL_FAILURE_STATUSES.has(article.status) ||
+        ["failed", "save_failed", "save_unverified"].includes(article.status),
+    ).length;
+    const waitingForConfiguration = statuses.filter(
+      (article) => article.status === "waiting_for_configuration",
+    ).length;
+    const skipped = statuses.filter((article) => article.status === "duplicate").length;
+    const created = statuses.filter((article) => article.status === "saved").length;
+    const irrelevant = statuses.filter((article) => article.status === "irrelevant").length;
+    const outOfRange = statuses.filter((article) => article.status === "out_of_range").length;
+    const dateUnverified = statuses.filter(
+      (article) => article.status === "date_unverified",
+    ).length;
+    const summaryOnly = statuses.filter((article) => article.status === "summary_only").length;
+    const hasUnknownProvider = providers.some((provider) => provider.status === "unknown");
+    const hasProviderFailure = providers.some((provider) => provider.status === "failed");
+    const hasIncompleteArticles = statuses.some((article) =>
+      [
+        "failed",
+        "save_failed",
+        "save_unverified",
+        "not_crawled",
+        "waiting_for_configuration",
+        "summary_only",
+        ...CRAWL_FAILURE_STATUSES,
+      ].includes(article.status),
+    );
+    const overallStatus = providers.some((provider) => provider.status === "running")
+      ? "running"
+      : hasUnknownProvider && successfulProviders.length === 0
+        ? "unknown"
+        : hasProviderFailure && successfulProviders.length === 0
+          ? "failed"
+          : providers.some((provider) =>
+                ["partial", "failed", "unknown"].includes(provider.status),
+              ) || hasIncompleteArticles
+            ? "partial"
+            : "completed";
+    const crawled = crawlCandidates.filter((candidate) =>
+      crawledItems.some(
+        (item) =>
+          item.requestedUrl === normalizeArticleUrl(candidate.url) &&
+          item.text?.trim().length >= MIN_ARTICLE_LENGTH,
+      ),
+    ).length;
     return Response.json({
+      status: overallStatus,
       providers,
       found: discovered.length,
-      crawled: crawlCandidates.length,
-      created: createdRows.length,
+      crawled,
+      created,
       skipped,
       failed,
       irrelevant,
       outOfRange,
-      sourcesAdded: sourceRegistration.added,
-      sourceRegistrationErrors: sourceRegistration.errors,
+      dateUnverified,
+      summaryOnly,
+      waitingForConfiguration,
+      retryOnly,
+      sourcesAdded: 0,
+      sourceCandidates: sourceRegistration.sourceCandidates,
+      sourceRegistrationErrors: [],
       articles: statuses,
     });
   } catch (error) {
