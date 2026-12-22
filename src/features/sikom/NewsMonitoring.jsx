@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "@/lib/navigation";
 import { base44 } from "@/api/base44Client";
+import { Toaster } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -133,6 +134,13 @@ function isValidSearchDateRange({ awal, akhir }) {
 }
 
 function articleNeedsToneAnalysis(article) {
+  // Jangan ulang proses artikel yang sudah dicoba dan menghasilkan unclassified,
+  // kecuali konten telah diperbarui (ai_raw_result tidak lagi status unclassified)
+  const alreadyAttempted =
+    article?.ai_raw_result?.status === "unclassified" &&
+    article?.ai_raw_result?.classificationAttempted === true;
+  if (alreadyAttempted) return false;
+
   return (
     !String(article?.tone || "").trim() &&
     !String(article?.tone_final || "").trim() &&
@@ -1005,6 +1013,41 @@ export default function NewsMonitoring() {
   const syncFromApify = () => runDiscovery("apify");
   const retryCrawling = (candidates) => runDiscovery("retry_crawl", candidates);
 
+  /**
+   * Mengembalikan artikel unik yang lolos filter tanggal, media, keyword,
+   * dan duplikasi — cakupan yang sama dengan antrean klasifikasi historis.
+   */
+  function getScopedArticles(articles) {
+    const start = awal ? new Date(`${awal}T00:00:00`).getTime() : Number.NEGATIVE_INFINITY;
+    const end = akhir ? new Date(`${akhir}T23:59:59`).getTime() : Number.POSITIVE_INFINITY;
+    const kwLower = keywords.map((keyword) => keyword.toLowerCase());
+    const scoped = (articles || []).filter((article) => {
+      const articleDate = new Date(article.tanggal).getTime();
+      if (articleDate < start || articleDate > end) return false;
+      if (mediaIds.length && !mediaIds.includes(article.media_source_id)) return false;
+      if (kwLower.length) {
+        const searchable = [
+          article.judul || "",
+          article.isi || "",
+          ...(Array.isArray(article.kata_kunci) ? article.kata_kunci : []),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!kwLower.some((keyword) => searchable.includes(keyword))) return false;
+      }
+      return true;
+    });
+
+    const seenUrls = new Set();
+    return scoped.filter((article) => {
+      if (article.is_duplicate) return false;
+      const key = normalizeArticleUrl(article.url) || String(article.id);
+      if (seenUrls.has(key)) return false;
+      seenUrls.add(key);
+      return true;
+    });
+  }
+
   const classifyNextHistoricalBatch = async () => {
     if (
       toneAnalysisLock.current ||
@@ -1027,41 +1070,17 @@ export default function NewsMonitoring() {
     setToneAnalysisLoading(true);
     try {
       const articles = await base44.entities.NewsArticle.listAll("-tanggal");
-      const start = awal ? new Date(`${awal}T00:00:00`).getTime() : Number.NEGATIVE_INFINITY;
-      const end = akhir ? new Date(`${akhir}T23:59:59`).getTime() : Number.POSITIVE_INFINITY;
-      const kwLower = keywords.map((keyword) => keyword.toLowerCase());
-      const scoped = (articles || []).filter((article) => {
-        const articleDate = new Date(article.tanggal).getTime();
-        if (articleDate < start || articleDate > end) return false;
-        if (mediaIds.length && !mediaIds.includes(article.media_source_id)) return false;
-        if (kwLower.length) {
-          const searchable = [
-            article.judul || "",
-            article.isi || "",
-            ...(Array.isArray(article.kata_kunci) ? article.kata_kunci : []),
-          ]
-            .join(" ")
-            .toLowerCase();
-          if (!kwLower.some((keyword) => searchable.includes(keyword))) return false;
-        }
-        return true;
-      });
-
-      const seenUrls = new Set();
-      const unique = scoped.filter((article) => {
-        if (article.is_duplicate) return false;
-        const key = normalizeArticleUrl(article.url) || String(article.id);
-        if (seenUrls.has(key)) return false;
-        seenUrls.add(key);
-        return true;
-      });
+      const unique = getScopedArticles(articles);
       const batch = unique
         .filter((article) => articleNeedsToneAnalysis(article) && hasAnalyzableText(article))
         .slice(0, 10);
 
       if (batch.length === 0) {
+        const activeUnanalysed = unique.filter(
+          (article) => articleNeedsToneAnalysis(article) && hasAnalyzableText(article),
+        ).length;
         toast.info(
-          unique.some((article) => articleNeedsToneAnalysis(article))
+          activeUnanalysed > 0
             ? "Isi dan judul tidak tersedia untuk dianalisis pada artikel yang tersisa."
             : "Tidak ada artikel tanpa tone yang memenuhi filter periode dan keyword.",
         );
@@ -1092,16 +1111,30 @@ export default function NewsMonitoring() {
       const classified = data.results.filter((item) =>
         ["classified", "needs_review"].includes(item.status),
       ).length;
+      const needsReview = data.results.filter((item) => item.status === "needs_review").length;
+      const unclassified = data.results.filter((item) => item.status === "unclassified").length;
       const noContent = data.results.filter((item) => item.status === "no_content").length;
       const failed = data.results.filter(
         (item) => item.status === "failed" || item.status === "save_failed",
       ).length;
-      if (failed) {
-        toast.error(`${failed} hasil klasifikasi gagal diproses atau disimpan.`);
-      } else if (classified === 0 && noContent > 0) {
+      const skipped = data.results.filter(
+        (item) => item.status === "skipped_existing" || item.status === "skipped_reviewed",
+      ).length;
+      const parts = [];
+      if (classified > 0) parts.push(`${classified} terklasifikasi`);
+      if (needsReview > 0) parts.push(`${needsReview} perlu review`);
+      if (unclassified > 0) parts.push(`${unclassified} unclassified`);
+      if (noContent > 0) parts.push(`${no_content} tanpa isi`);
+      if (failed > 0) parts.push(`${failed} gagal`);
+      if (skipped > 0) parts.push(`${skipped} dilewati`);
+      if (parts.length > 0) {
+        if (failed > 0) {
+          toast.error(parts.join(", "));
+        } else {
+          toast.success(parts.join(", "));
+        }
+      } else if (noContent > 0) {
         toast.info("Isi dan judul tidak tersedia untuk dianalisis.");
-      } else {
-        toast.success(`${classified} artikel diproses dengan klasifikasi tone lokal.`);
       }
     } catch (error) {
       toast.error(error?.message || "Klasifikasi tone lokal gagal dijalankan.");
@@ -1121,8 +1154,21 @@ export default function NewsMonitoring() {
     return s;
   }, [uniqueResults]);
 
+  const filteredUniqueResults = useMemo(
+    () => getScopedArticles(results),
+    [results, awal, akhir, keywords, mediaIds],
+  );
+  const activeUnanalysedCount = filteredUniqueResults.filter(
+    (article) => articleNeedsToneAnalysis(article) && hasAnalyzableText(article),
+  ).length;
+  const totalUnanalysedCount = uniqueResults.filter(
+    (article) => !hasClassifiedTone(article),
+  ).length;
+  const outOfScopeUnanalysedCount = Math.max(0, totalUnanalysedCount - activeUnanalysedCount);
+
   return (
     <div className="space-y-6">
+      <Toaster />
       <PageHeader
         title="Monitoring Media Online"
         subtitle="Pencarian, klasifikasi tone lokal, dan laporan pemberitaan media online"
@@ -1200,7 +1246,8 @@ export default function NewsMonitoring() {
           toneStats={toneStats}
           awal={awal}
           akhir={akhir}
-          unanalysedCount={uniqueResults.filter((article) => !hasClassifiedTone(article)).length}
+          unanalysedCount={totalUnanalysedCount}
+          outOfScopeUnanalysedCount={outOfScopeUnanalysedCount}
           needsReviewCount={uniqueResults.filter((article) => articleNeedsReview(article)).length}
           analysisLoading={toneAnalysisLoading}
           disabled={discoveryLoading || progress.active}
@@ -2313,6 +2360,7 @@ function ToneView({
   awal,
   akhir,
   unanalysedCount,
+  outOfScopeUnanalysedCount = 0,
   needsReviewCount = 0,
   analysisLoading,
   disabled,
@@ -2371,6 +2419,11 @@ function ToneView({
           <p>
             Belum dianalisis: <strong>{formatAngkaID(unanalysedCount)}</strong>
           </p>
+          {outOfScopeUnanalysedCount > 0 && (
+            <p>
+              Di luar filter: <strong>{formatAngkaID(outOfScopeUnanalysedCount)}</strong>
+            </p>
+          )}
           <p>
             Perlu review: <strong>{formatAngkaID(needsReviewCount)}</strong>
           </p>

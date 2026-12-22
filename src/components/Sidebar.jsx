@@ -72,7 +72,7 @@ export default function Sidebar({ mobileOpen, onClose }) {
         />
         <div className="min-w-0">
           <p className="text-base font-bold tracking-wide text-primary-foreground leading-tight">
-            SIMHUM
+            SISHUM
           </p>
           <p className="text-[13px] leading-snug text-sidebar-foreground">
             Sistem Informasi Monitoring Kehumasan

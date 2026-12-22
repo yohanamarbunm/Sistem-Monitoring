@@ -1,4 +1,4 @@
-# SIMHUM article-fetch security boundary
+# SISHUM article-fetch security boundary
 
 ## Status
 
@@ -11,7 +11,7 @@ The direct-fetch helper validates public HTTP/HTTPS URLs, performs DNS A/AAAA
 preflight checks, follows redirects manually only after validating each target,
 and enforces redirect, timeout, and response-size limits. This does not fully
 resolve SSRF: the Worker-compatible `fetch` runtime resolves the hostname again
-and cannot pin its connection to the addresses SIMHUM checked. DNS rebinding is
+and cannot pin its connection to the addresses SISHUM checked. DNS rebinding is
 therefore still possible. The implementation also cannot guarantee that every
 publisher permits direct requests or returns a complete article.
 

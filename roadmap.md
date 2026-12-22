@@ -1,4 +1,4 @@
-# SIKOM migration
+# SISHUM migration
 - [x] Give the requester's existing verified account administrator access — Admin label, invitation dialog, and enabled settings save verified with their session; no invitations sent or settings changed.
 - [x] Inspect source and record capability ledger.
 - [x] Port original monitoring, administration, and report screens.

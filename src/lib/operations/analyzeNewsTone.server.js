@@ -12,6 +12,17 @@ function existingTone(article) {
   return String(article?.tone || "").trim();
 }
 
+function isAlreadyAttemptedUnclassified(article) {
+  const ai = article?.ai_raw_result;
+  return Boolean(
+    ai &&
+    typeof ai === "object" &&
+    !Array.isArray(ai) &&
+    ai.status === "unclassified" &&
+    ai.classificationAttempted === true,
+  );
+}
+
 function mergeAnalysisMetadata(previous, next) {
   const prior =
     previous && typeof previous === "object" && !Array.isArray(previous) ? previous : {};
@@ -67,6 +78,13 @@ async function classifyOne(base44, id) {
       "Artikel sudah memiliki tone dan tidak diproses ulang.",
     );
   }
+  if (isAlreadyAttemptedUnclassified(article)) {
+    return responseForCurrentArticle(
+      article,
+      "skipped_unclassified",
+      "Artikel sudah dicoba sebelumnya tetapi hasilnya unclassified; tidak diproses ulang otomatis.",
+    );
+  }
 
   const classification = classifyNewsTone({
     isi: article.isi,
@@ -93,7 +111,11 @@ async function classifyOne(base44, id) {
         ai_raw_result: aiRawResult,
       }
     : {
-        ai_raw_result: aiRawResult,
+        ai_raw_result: {
+          ...aiRawResult,
+          classificationAttempted: true,
+          attemptedAt: new Date().toISOString(),
+        },
       };
 
   try {

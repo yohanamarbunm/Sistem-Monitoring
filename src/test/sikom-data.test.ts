@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createEntities, TABLES } from "@/lib/entities";
 import { effectiveTone, clampDateRange } from "@/lib/sikom";
 import { safeReturnTo } from "@/lib/authReturnTo";
-describe("SIKOM migration rules", () => {
+describe("SISHUM migration rules", () => {
   it("keeps a reviewed final tone ahead of the AI tone", () => {
     expect(effectiveTone({ tone: "Negative", tone_reviewed: true, tone_final: "Positive" })).toBe(
       "Positive",

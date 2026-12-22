@@ -448,6 +448,34 @@ const LABELED_HOSPITAL_DATASET: Array<{
     judul: "Layanan RSUP Dinilai Ramah, Antrean Masih Menjadi Catatan",
     isi: "Pasien mengapresiasi sikap ramah tenaga medis dan fasilitas yang nyaman, sementara beberapa keluarga mengeluhkan antrean panjang di loket.",
   },
+  {
+    id: "pos-21",
+    category: "rumah sakit rujukan utama - lensa medan",
+    expected: "Positive",
+    judul: "Jadi RS Rujukan Utama Porprov Sumut XII 2026, RS Adam Malik Siagakan Layanan Medis",
+    isi: "RS Adam Malik ditetapkan sebagai rumah sakit rujukan utama Porprov Sumut XII 2026. Menyiapkan tim medis dan fasilitas untuk atlet serta ofisial. Menyediakan tempat tidur khusus di IGD. Menyediakan jalur fast-track atau pelayanan cepat. Menyiapkan Medical Emergency Team. Menyediakan ambulans selama 24 jam. Menyiapkan fasilitas rawat inap. Mengirimkan dokter dan perawat ke lokasi pertandingan.",
+  },
+  {
+    id: "pos-22",
+    category: "rumah sakit rujukan utama - variasi",
+    expected: "Positive",
+    judul: "RS Adam Malik Jadi Rumah Sakit Rujukan Utama Porprov XII",
+    isi: "RSUP H. Adam Malik ditetapkan sebagai rumah sakit rujukan utama Porprov Sumut XII 2026 dan menyediakan tenaga medis serta ambulans siap 24 jam untuk atlet dan ofisial.",
+  },
+  {
+    id: "pos-23",
+    category: "rumah sakit rujukan utama - frasa lengkap",
+    expected: "Positive",
+    judul: "Rumah Sakit Rujukan Utama Porprov Sumut XII",
+    isi: "Rumah Sakit Rujukan Utama Porprov Sumut XII 2026 adalah RS Adam Malik Medan yang telah menyiapkan tim medis, fasilitas rawat inap, dan jalur pelayanan cepat untuk menyediakan dukungan pelayanan kesehatan terhadap kegiatan masyarakat.",
+  },
+  {
+    id: "neg-21",
+    category: "negasi kesiapan tenaga medis",
+    expected: "Negative",
+    judul: "RS Adam Malik Gagal Menyiapkan Tenaga Medis",
+    isi: "RS Adam Malik gagal menyiapkan tenaga medis dan ambulans untuk Porprov Sumut XII 2026. Fasilitas IGD tidak siap dan tidak ada jalur pelayanan cepat.",
+  },
 ];
 
 describe("local Indonesian tone classifier", () => {
@@ -552,11 +580,26 @@ describe("local Indonesian tone classifier", () => {
 
   describe("positive, negative, and informational neutral hospital coverage", () => {
     it.each([
-      ["peningkatan kualitas pelayanan", "RSUP H. Adam Malik meningkatkan kualitas pelayanan pasien."],
-      ["prestasi rumah sakit", "RSUP H. Adam Malik meraih penghargaan dan prestasi gemilang tingkat nasional."],
-      ["keberhasilan tindakan medis", "Tim dokter rumah sakit berhasil menangani pasien kritis melalui keberhasilan operasi."],
-      ["apresiasi pasien", "Pelayanan RSUP H. Adam Malik mendapat apresiasi masyarakat dan kepuasan pasien."],
-      ["pengembangan fasilitas", "RSUP H. Adam Malik meresmikan pengembangan fasilitas baru untuk layanan unggulan."],
+      [
+        "peningkatan kualitas pelayanan",
+        "RSUP H. Adam Malik meningkatkan kualitas pelayanan pasien.",
+      ],
+      [
+        "prestasi rumah sakit",
+        "RSUP H. Adam Malik meraih penghargaan dan prestasi gemilang tingkat nasional.",
+      ],
+      [
+        "keberhasilan tindakan medis",
+        "Tim dokter rumah sakit berhasil menangani pasien kritis melalui keberhasilan operasi.",
+      ],
+      [
+        "apresiasi pasien",
+        "Pelayanan RSUP H. Adam Malik mendapat apresiasi masyarakat dan kepuasan pasien.",
+      ],
+      [
+        "pengembangan fasilitas",
+        "RSUP H. Adam Malik meresmikan pengembangan fasilitas baru untuk layanan unggulan.",
+      ],
     ])("classifies %s as Positive", (_label, text) => {
       const result = classifyNewsTone(article(text));
       expect(result.tone).toBe("Positive");
@@ -567,9 +610,18 @@ describe("local Indonesian tone classifier", () => {
     it.each([
       ["keluhan pasien", "Pasien menyampaikan keluhan pelayanan yang buruk di loket pendaftaran."],
       ["dugaan malpraktik", "Keluarga melaporkan dugaan malpraktik yang terjadi di rumah sakit."],
-      ["kritik pelayanan", "Kritik terhadap pelayanan muncul setelah keluhan pasien tentang antrean panjang."],
-      ["keterlambatan pelayanan", "Keterlambatan pelayanan membuat pasien menunggu lama tanpa kepastian."],
-      ["dugaan kelalaian", "Pihak keluarga menyoroti dugaan kelalaian medis saat penanganan pasien."],
+      [
+        "kritik pelayanan",
+        "Kritik terhadap pelayanan muncul setelah keluhan pasien tentang antrean panjang.",
+      ],
+      [
+        "keterlambatan pelayanan",
+        "Keterlambatan pelayanan membuat pasien menunggu lama tanpa kepastian.",
+      ],
+      [
+        "dugaan kelalaian",
+        "Pihak keluarga menyoroti dugaan kelalaian medis saat penanganan pasien.",
+      ],
     ])("classifies %s as Negative while preserving allegation uncertainty", (_label, text) => {
       const result = classifyNewsTone(article(text));
       expect(result.tone).toBe("Negative");
@@ -583,17 +635,83 @@ describe("local Indonesian tone classifier", () => {
     });
 
     it.each([
-      ["kunjungan kerja", "RSUP H. Adam Malik menerima kunjungan kerja pejabat Kementerian Kesehatan."],
-      ["rapat koordinasi", "Manajemen rumah sakit menggelar rapat koordinasi bersama kepala instalasi."],
-      ["informasi jadwal pelayanan", "Berikut pengumuman jadwal pelayanan poliklinik selama pekan depan."],
-      ["kegiatan rutin rumah sakit", "Rumah sakit mengadakan pertemuan rutin dan kegiatan donor darah."],
-      ["pengumuman administratif", "Rumah sakit menyampaikan informasi administratif terkait alur pendaftaran."],
+      [
+        "kunjungan kerja",
+        "RSUP H. Adam Malik menerima kunjungan kerja pejabat Kementerian Kesehatan.",
+      ],
+      [
+        "rapat koordinasi",
+        "Manajemen rumah sakit menggelar rapat koordinasi bersama kepala instalasi.",
+      ],
+      [
+        "informasi jadwal pelayanan",
+        "Berikut pengumuman jadwal pelayanan poliklinik selama pekan depan.",
+      ],
+      [
+        "kegiatan rutin rumah sakit",
+        "Rumah sakit mengadakan pertemuan rutin dan kegiatan donor darah.",
+      ],
+      [
+        "pengumuman administratif",
+        "Rumah sakit menyampaikan informasi administratif terkait alur pendaftaran.",
+      ],
     ])("keeps clear informational %s Neutral with Medium confidence", (_label, text) => {
       const result = classifyNewsTone(article(text));
       expect(result.tone).toBe("Neutral");
       expect(result.confidence_score).toBeGreaterThanOrEqual(60);
       expect(result.confidence_score).toBeLessThan(80);
       expect(result.ai_raw_result.confidence_tier).toBe("Medium");
+    });
+
+    it("classifies Lensa Medan hospital readiness article as Positive with readiness evidence", () => {
+      const result = classifyNewsTone({
+        judul: "Jadi RS Rujukan Utama Porprov Sumut XII 2026, RS Adam Malik Siagakan Layanan Medis",
+        isi: "RS Adam Malik ditetapkan sebagai rumah sakit rujukan utama Porprov Sumut XII 2026. Menyiapkan tim medis dan fasilitas untuk atlet serta ofisial. Menyediakan tempat tidur khusus di IGD. Menyediakan jalur fast-track atau pelayanan cepat. Menyiapkan Medical Emergency Team. Menyediakan ambulans selama 24 jam. Menyiapkan fasilitas rawat inap. Mengirimkan dokter dan perawat ke lokasi pertandingan.",
+      });
+
+      expect(result.tone).toBe("Positive");
+      expect(result.status).toBe("classified");
+      expect(result.confidence_score).toBeGreaterThanOrEqual(60);
+      expect(result.ai_raw_result.sentiment_direction).toBe("Positive");
+      expect(result.ai_raw_result.key_evidence.length).toBeGreaterThan(0);
+
+      const evidenceText = result.ai_raw_result.key_evidence.map((e) => e.phrase).join(" ");
+      expect(
+        /rujukan utama|tim medis|ambulans|igd|pelayanan cepat|fasilitas/.test(evidenceText),
+      ).toBe(true);
+    });
+
+    it("classifies RS Rujukan Utama phrase variation as Positive", () => {
+      const result = classifyNewsTone({
+        judul: "RS Adam Malik Jadi Rumah Sakit Rujukan Utama Porprov XII",
+        isi: "RSUP H. Adam Malik ditetapkan sebagai rumah sakit rujukan utama Porprov Sumut XII 2026 dan menyediakan tenaga medis serta ambulans siap 24 jam untuk atlet dan ofisial.",
+      });
+
+      expect(result.tone).toBe("Positive");
+      expect(result.status).toBe("classified");
+      expect(result.confidence_score).toBeGreaterThanOrEqual(60);
+    });
+
+    it("classifies Rumah Sakit Rujukan Utama full phrase as Positive", () => {
+      const result = classifyNewsTone({
+        judul: "Rumah Sakit Rujukan Utama Porprov Sumut XII",
+        isi: "Rumah Sakit Rujukan Utama Porprov Sumut XII 2026 adalah RS Adam Malik Medan yang telah menyiapkan tim medis, fasilitas rawat inap, dan jalur pelayanan cepat untuk menyediakan dukungan pelayanan kesehatan terhadap kegiatan masyarakat.",
+      });
+
+      expect(result.tone).toBe("Positive");
+      expect(result.status).toBe("classified");
+      expect(result.confidence_score).toBeGreaterThanOrEqual(60);
+    });
+
+    it("does not classify negated readiness phrases as Positive", () => {
+      const result = classifyNewsTone({
+        judul: "RS Adam Malik Gagal Menyiapkan Tenaga Medis",
+        isi: "RS Adam Malik gagal menyiapkan tenaga medis dan ambulans untuk Porprov Sumut XII 2026. Fasilitas IGD tidak siap dan tidak ada jalur pelayanan cepat.",
+      });
+
+      expect(result.tone).toBe("Negative");
+      expect(result.status).toBe("classified");
+      expect(result.confidence_score).toBeGreaterThanOrEqual(60);
     });
 
     it("does not default unrecognized, unrelated text to Neutral", () => {
@@ -647,7 +765,8 @@ describe("local Indonesian tone classifier", () => {
         classifyNewsTone(article("Tim rumah sakit tidak berhasil mencapai target.")).tone,
       ).toBe("Negative");
       expect(
-        classifyNewsTone(article("Kinerja unit layanan tidak mengalami peningkatan tahun ini.")).tone,
+        classifyNewsTone(article("Kinerja unit layanan tidak mengalami peningkatan tahun ini."))
+          .tone,
       ).toBe("Negative");
       expect(classifyNewsTone(article("Pelayanan di loket dinilai kurang baik.")).tone).toBe(
         "Negative",
@@ -710,7 +829,9 @@ describe("local Indonesian tone classifier", () => {
       expect(illness.tone).toBe("Neutral");
 
       const accidentSeverity = classifyNewsTone(
-        article("Korban kecelakaan lalu lintas dengan luka parah dirawat di IGD RSUP H. Adam Malik."),
+        article(
+          "Korban kecelakaan lalu lintas dengan luka parah dirawat di IGD RSUP H. Adam Malik.",
+        ),
       );
       expect(accidentSeverity.tone).toBe("Neutral");
     });
@@ -766,7 +887,9 @@ describe("local Indonesian tone classifier", () => {
 
     it("provides traceable evidence, institutional context, and confidence reasoning", () => {
       const result = classifyNewsTone(
-        article("RSUP H. Adam Malik meraih penghargaan atas inovasi pelayanan dan kepuasan pasien."),
+        article(
+          "RSUP H. Adam Malik meraih penghargaan atas inovasi pelayanan dan kepuasan pasien.",
+        ),
       );
       expect(result.ai_raw_result).toMatchObject({
         institutional_context: true,
@@ -794,8 +917,12 @@ describe("local Indonesian tone classifier", () => {
         Negative: { Positive: 0, Neutral: 0, Negative: 0 },
       };
       const tierCounts = { Low: 0, Medium: 0, High: 0 };
-      const errors: Array<{ id: string; expected: string; predicted: string; score: number | null }> =
-        [];
+      const errors: Array<{
+        id: string;
+        expected: string;
+        predicted: string;
+        score: number | null;
+      }> = [];
 
       for (const item of LABELED_HOSPITAL_DATASET) {
         const result = classifyNewsTone({ judul: item.judul, isi: item.isi });
@@ -834,7 +961,15 @@ describe("local Indonesian tone classifier", () => {
 
       console.info(
         "LABELED_EVALUATION",
-        JSON.stringify({ total, correct, accuracy: Number(accuracy.toFixed(3)), perClass, matrix, tierCounts, errors }),
+        JSON.stringify({
+          total,
+          correct,
+          accuracy: Number(accuracy.toFixed(3)),
+          perClass,
+          matrix,
+          tierCounts,
+          errors,
+        }),
       );
 
       expect(accuracy).toBeGreaterThanOrEqual(0.88);

@@ -1,4 +1,4 @@
-// Utilitas format Indonesia + helper umum SIKOM
+// Utilitas format Indonesia + helper umum SISHUM
 
 export const BULAN_ID = [
   "Januari",

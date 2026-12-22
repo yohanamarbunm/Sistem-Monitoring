@@ -1,4 +1,4 @@
-# SIMHUM local tone classification
+# SISHUM local tone classification
 
 ## Runtime and data protection
 

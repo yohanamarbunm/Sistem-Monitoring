@@ -12,3 +12,6 @@ Media Online : (Isu/pemberitaan)
 3. tambahkan web yang mau ditarik datanya.
 4. Biarkan sistem yang cari media apa saja yang membahas rs adam malik (seperti google alert)
 5. Scrapping data bukan hanya dari judul pemberitaan
+
+---------------------
+laporan akhirnya nanti bentuknya seperti yang di tampilan akhir berita (mirip dengan excel laporan tahun-tahun sebelumnya)

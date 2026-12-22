@@ -1,6 +1,6 @@
 Buat sebuah aplikasi web internal production-ready bernama:
 
-"SIKOM — Sistem Informasi Monitoring Kehumasan"
+"SISHUM — Sistem Informasi Monitoring Kehumasan"
 
 Aplikasi ini digunakan oleh Tim Kehumasan/Komunikasi Publik rumah sakit untuk melakukan monitoring media informasi rumah sakit, monitoring pemberitaan media online, analisis tone berita menggunakan AI, dan menghasilkan laporan bulanan yang dapat diekspor ke PDF, XLSX, dan DOCX.
 
@@ -55,7 +55,7 @@ Untuk fitur eksternal yang tidak dapat dilakukan langsung oleh Base44, buat abst
 ==================================================
 
 Nama aplikasi:
-SIKOM — Sistem Informasi Monitoring Kehumasan
+SISHUM — Sistem Informasi Monitoring Kehumasan
 
 Subtitle:
 Monitoring Media & Laporan Kehumasan
@@ -1506,7 +1506,7 @@ Export tidak boleh menyebabkan UI freeze jika asynchronous processing tersedia.
 Sidebar:
 
 Logo rumah sakit / placeholder logo
-SIKOM
+SISHUM
 
 Dashboard
 
@@ -1776,7 +1776,7 @@ Contoh:
 61. HASIL AKHIR YANG SAYA INGINKAN
 ==================================================
 
-Bangun aplikasi lengkap "SIKOM — Sistem Informasi Monitoring Kehumasan" dengan:
+Bangun aplikasi lengkap "SISHUM — Sistem Informasi Monitoring Kehumasan" dengan:
 
 - Login
 - Dashboard
@@ -2004,7 +2004,7 @@ Docs: https://docs.apify.com/platform/integrations/mcp
 apify_api_AGGJnmVBtiWW6O5ZfAIV8ZRJ4PzTTG4toRMs
 
 
-crawling konten website (bukan hanya Google News), saya bisa tambahkan backend function di SIKOM yang menjalankan actor apify/website-content-crawler via token yang sudah tersimpan — hasilnya bisa disimpan ke database aplikasi seperti berita saat ini
+crawling konten website (bukan hanya Google News), saya bisa tambahkan backend function di SISHUM yang menjalankan actor apify/website-content-crawler via token yang sudah tersimpan — hasilnya bisa disimpan ke database aplikasi seperti berita saat ini
 
 
 https://api.apify.com/v2/actor-runs/KiEEiJgzWUBBraeft?token=apify_api_uDH1VuTh1950a4k55rFQVj5Hj8fw6E2yLJIF

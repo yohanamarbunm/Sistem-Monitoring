@@ -219,4 +219,89 @@ describe("local tone analysis operation", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(base44.entities.NewsArticle.get).not.toHaveBeenCalled();
   });
+
+  it("skips article already attempted as unclassified with classificationAttempted true", async () => {
+    const article = {
+      id: "article-1",
+      judul: "RSUP H. Adam Malik",
+      isi: ARTICLE_CONTENT,
+      tone: null,
+      confidence_score: null,
+      tone_reviewed: false,
+      tone_final: null,
+      ai_raw_result: {
+        status: "unclassified",
+        classificationAttempted: true,
+        attemptedAt: "2026-12-22T00:00:00Z",
+        reason: "Tidak ada bukti tone yang cukup.",
+      },
+    };
+    const { base44 } = makeBase44(article);
+
+    const response = await analyzeNewsTone(makeRequest(), base44);
+    const result = (await response.json()).results[0];
+
+    expect(result).toMatchObject({
+      id: article.id,
+      status: "skipped_unclassified",
+      tone: null,
+    });
+    expect(base44.supabase.from).not.toHaveBeenCalled();
+  });
+
+  it("allows retry of unclassified article when classificationAttempted is false", async () => {
+    const article = {
+      id: "article-1",
+      judul: "RSUP H. Adam Malik",
+      isi: ARTICLE_CONTENT,
+      tone: null,
+      confidence_score: null,
+      tone_reviewed: false,
+      tone_final: null,
+      ai_raw_result: {
+        status: "unclassified",
+        classificationAttempted: false,
+        reason: "Tidak ada bukti tone yang cukup.",
+      },
+    };
+    const { base44, query } = makeBase44(article);
+
+    const response = await analyzeNewsTone(makeRequest(), base44);
+    const result = (await response.json()).results[0];
+
+    expect(result).toMatchObject({
+      id: article.id,
+      status: "classified",
+      tone: "Positive",
+    });
+    expect(query.update).toHaveBeenCalledOnce();
+    expect(query.update.mock.calls[0][0]).toHaveProperty("tone", "Positive");
+  });
+
+  it("skips article already reviewed with tone_final", async () => {
+    const article = {
+      id: "article-1",
+      judul: "RSUP H. Adam Malik",
+      isi: ARTICLE_CONTENT,
+      tone: null,
+      tone_final: "Positive",
+      tone_reviewed: true,
+      ai_raw_result: {
+        status: "unclassified",
+        classificationAttempted: true,
+      },
+    };
+    const { base44 } = makeBase44(article);
+
+    const response = await analyzeNewsTone(makeRequest(), base44);
+    const result = (await response.json()).results[0];
+
+    expect(result).toMatchObject({
+      id: article.id,
+      status: "skipped_reviewed",
+      tone: null,
+      tone_final: "Positive",
+    });
+    expect(base44.supabase.from).not.toHaveBeenCalled();
+  });
 });

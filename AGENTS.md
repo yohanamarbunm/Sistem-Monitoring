@@ -29,7 +29,7 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-## SIKOM migration architecture
+## SISHUM migration architecture
 - Keep imported screens under `src/features/sikom` and route them through TanStack file routes; the navigation adapter preserves source query-tab links without introducing another router.
 - Keep the source-compatible entity facade backed exclusively by Cloud tables and RLS; source SDK credentials and platform bootstrap code must never return.
 - Keep roles in `user_roles` and require server-side administrator checks for invitations and account changes; hiding a navigation item is not authorization.

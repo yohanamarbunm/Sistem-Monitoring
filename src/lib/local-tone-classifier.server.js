@@ -170,6 +170,38 @@ const POSITIVE_TERMS = [
   ["sembuh", 1.5],
   ["baik", 1.6],
   ["puas", 1.7],
+  // --- Konteks positif kesiapan dan layanan rumah sakit (berita SIKOM) ---
+  ["ditetapkan sebagai rumah sakit rujukan utama", 3.2],
+  ["dipilih sebagai rumah sakit rujukan utama", 3.2],
+  ["rumah sakit rujukan utama porprov", 3.2],
+  ["ditetapkan sebagai rujukan utama", 3.0],
+  ["rumah sakit rujukan", 2.5],
+  ["menyiapkan tim medis", 2.6],
+  ["menyediakan tenaga medis", 2.6],
+  ["tim medis siap", 2.4],
+  ["tenaga kesehatan siap", 2.4],
+  ["siaga medis", 2.4],
+  ["tim gawat darurat", 2.6],
+  ["medical emergency team", 2.8],
+  ["tim emergensi medis", 2.6],
+  ["menyediakan ambulans", 2.6],
+  ["ambulans siap 24 jam", 2.8],
+  ["ambulans 24 jam", 2.6],
+  ["menyediakan fasilitas rawat inap", 2.6],
+  ["tempat tidur khusus", 2.4],
+  ["tempat tidur igd", 2.4],
+  ["menyediakan fasilitas medis", 2.6],
+  ["fasilitas medis siap", 2.4],
+  ["jalur fast-track", 2.6],
+  ["jalur pelayanan khusus", 2.5],
+  ["mengirimkan dokter dan perawat", 2.4],
+  ["pelayanan medis siap", 2.4],
+  ["siaga kesehatan", 2.4],
+  ["dukungan pelayanan kesehatan", 2.4],
+  ["pelayanan kesehatan masyarakat", 2.4],
+  ["siap menyediakan layanan", 2.4],
+  ["siap menghadapi", 2.2],
+  ["pelayanan kesehatan siap", 2.4],
 ];
 
 const NEGATIVE_TERMS = [
@@ -592,8 +624,9 @@ function isMedicalCompoundFalsePositive(sentence, match) {
     return (medicalBefore || medicalAfter) && !serviceContext;
   }
   if (match.phrase === "mengkhawatirkan") {
-    const medicalSubject =
-      /\b(?:kondisi pasien|penyakit|wabah|kasus|gejala|cuaca|banjir)\b/i.test(before);
+    const medicalSubject = /\b(?:kondisi pasien|penyakit|wabah|kasus|gejala|cuaca|banjir)\b/i.test(
+      before,
+    );
     const serviceContext = /\b(?:pelayanan|layanan|fasilitas|kinerja|manajemen)\b/.test(
       `${before} ${after}`,
     );
@@ -723,7 +756,7 @@ function scoreSentences(rawText, scale, phraseCounts, uniqueSignals, evidenceIte
   let positive = 0;
   let negative = 0;
   let neutralEventCount = 0;
-  let neutralSignals = [];
+  const neutralSignals = [];
   let hospitalTargetSentences = 0;
   let medicalContextSentences = 0;
   let hedgeOnlyCount = 0;
@@ -886,7 +919,10 @@ function scoreSentences(rawText, scale, phraseCounts, uniqueSignals, evidenceIte
           negated,
           quoted: inQuote,
           hedged: hasHedge && effectiveSentiment === "negative",
-          source: inQuote || hasNearbyAttribution ? attributionSource(sentence, match.start) : "narasi_berita",
+          source:
+            inQuote || hasNearbyAttribution
+              ? attributionSource(sentence, match.start)
+              : "narasi_berita",
         });
       }
 
@@ -1287,9 +1323,7 @@ export function classifyNewsTone(article = {}) {
     confidence_score < REVIEW_CONFIDENCE_THRESHOLD ||
     hasMixedNeutralConflict;
 
-  const topEvidence = [...evidenceItems]
-    .sort((a, b) => b.weight - a.weight)
-    .slice(0, 5);
+  const topEvidence = [...evidenceItems].sort((a, b) => b.weight - a.weight).slice(0, 5);
   const neutralSignals = [
     ...new Set([
       ...bodyStats.neutralSignals,

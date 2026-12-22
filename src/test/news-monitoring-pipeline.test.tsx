@@ -1162,4 +1162,84 @@ describe("NewsMonitoring search actions", () => {
       expect(mocks.articleList).not.toHaveBeenCalledWith("-tanggal", 1000);
     });
   }, 15000);
+
+  it("Artikel unclassified dengan classificationAttempted true tidak diproses ulang", async () => {
+    const unclassifiedArticle = {
+      id: "unclassified-1",
+      judul: "Berita unclassified",
+      tanggal: new Date().toISOString(),
+      media_name: "news.example.org",
+      kata_kunci: ["RSUP H. Adam Malik"],
+      isi: "Isi berita",
+      tone: null,
+      ai_raw_result: {
+        status: "unclassified",
+        classificationAttempted: true,
+        attemptedAt: "2026-12-22T00:00:00Z",
+      },
+    };
+    const validArticle = {
+      id: "valid-1",
+      judul: "Berita valid tanpa tone",
+      tanggal: new Date().toISOString(),
+      media_name: "news.example.org",
+      kata_kunci: ["RSUP H. Adam Malik"],
+      isi: "Isi berita",
+      tone: null,
+    };
+    mocks.articleList.mockResolvedValue([unclassifiedArticle, validArticle]);
+    mocks.invoke.mockResolvedValue({
+      data: {
+        results: [
+          { id: "unclassified-1", status: "skipped_unclassified", tone: null },
+          { id: "valid-1", status: "classified", tone: "Positive", confidence_score: 80 },
+        ],
+      },
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocks.searchParams = "tab=tone";
+    render(<NewsMonitoring />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }));
+
+    await waitFor(() => {
+      // Hanya valid-1 yang dikirim ke backend (unclassified-1 sudah di-skip frontend)
+      expect(mocks.invoke).toHaveBeenCalledWith("analyzeNewsTone", {
+        article_ids: ["valid-1"],
+      });
+    });
+  }, 15000);
+
+  it("Laporan hasil batch mencakup jumlah unclassified", async () => {
+    const articles = Array.from({ length: 3 }, (_, i) => ({
+      id: `article-${i}`,
+      judul: `Berita ${i}`,
+      tanggal: new Date().toISOString(),
+      media_name: "news.example.org",
+      kata_kunci: ["RSUP H. Adam Malik"],
+      isi: "Isi berita",
+      tone: null,
+    }));
+    mocks.articleList.mockResolvedValue(articles);
+    mocks.invoke.mockResolvedValue({
+      data: {
+        results: [
+          { id: "article-0", status: "classified", tone: "Positive", confidence_score: 80 },
+          { id: "article-1", status: "unclassified", tone: null },
+          { id: "article-2", status: "needs_review", tone: "Neutral", confidence_score: 40 },
+        ],
+      },
+    });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocks.searchParams = "tab=tone";
+    render(<NewsMonitoring />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/2 terklasifikasi/)).toBeTruthy();
+      expect(screen.getByText(/1 perlu review/)).toBeTruthy();
+      expect(screen.getByText(/1 unclassified/)).toBeTruthy();
+    });
+  }, 15000);
 });
