@@ -1,3 +1,4 @@
+import { toneStatusLabel } from "@/lib/tone-analysis";
 import React, { useState } from "react";
 import { effectiveTone, formatAngkaID, formatTanggalID, toneLabel } from "@/lib/sikom";
 import ToneBadge from "@/components/sikom/ToneBadge";
@@ -52,7 +53,7 @@ export default function NewsDetailDialog({
   const statusText = article.tone_reviewed
     ? "Sudah Direview"
     : !currentTone
-      ? "Belum dianalisis"
+      ? toneStatusLabel(article)
       : needsReview
         ? "Perlu Review"
         : "Terklasifikasi";

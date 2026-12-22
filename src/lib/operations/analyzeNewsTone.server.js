@@ -1,5 +1,7 @@
 import { classifyNewsTone } from "../local-tone-classifier.server";
 
+import { articleNeedsToneAnalysis, toneInputSignature } from "../tone-analysis";
+
 const MAX_BATCH_SIZE = 10;
 const ANALYSIS_FIELDS =
   "id,tone,confidence_score,analisis_isi,topik,ai_raw_result,tone_reviewed,tone_final";
@@ -56,7 +58,7 @@ async function updateOnlyUnclassified(base44, id, fields) {
     .maybeSingle();
 }
 
-async function classifyOne(base44, id) {
+async function classifyOne(base44, id, force = false) {
   let article;
   try {
     article = await base44.entities.NewsArticle.get(id);
@@ -78,7 +80,7 @@ async function classifyOne(base44, id) {
       "Artikel sudah memiliki tone dan tidak diproses ulang.",
     );
   }
-  if (isAlreadyAttemptedUnclassified(article)) {
+  if (!force && !articleNeedsToneAnalysis(article)) {
     return responseForCurrentArticle(
       article,
       "skipped_unclassified",
@@ -98,6 +100,9 @@ async function classifyOne(base44, id) {
     confidence: classification.confidence_score,
     status: classification.status,
     reason: classification.reason,
+    classificationAttempted: true,
+    attemptedAt: new Date().toISOString(),
+    input_signature: toneInputSignature(article),
   });
   const fields = classification.tone
     ? {
@@ -173,7 +178,7 @@ export default async function analyzeNewsTone(req, base44) {
   const ids = [...new Set(requestedIds.map((id) => id.trim()))];
   const results = [];
   for (const id of ids) {
-    results.push(await classifyOne(base44, id));
+    results.push(await classifyOne(base44, id, body.force === true));
   }
   return Response.json({ results });
 }

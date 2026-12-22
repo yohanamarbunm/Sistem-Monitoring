@@ -14,3 +14,9 @@
 - [ ] Verify imported-user first login — awaiting user export and email verification.
 - [ ] Publish and confirm external caller cutover — awaiting publication.
 - [ ] Restore hospital logo — referenced source image absent from the archive.
+
+# Analisis Tone
+- [x] Audit delapan percobaan tersisa: semua isi kosong, percobaan unclassified diblokir antrean otomatis.
+- [ ] Perbaiki konteks lokal, status filter, analisis ulang dan perlindungan review.
+- [ ] Klasifikasi ulang delapan artikel, baca kembali hasil dan verifikasi aplikasi.
+- [ ] Jalankan seluruh tests, lint dan production build; laporkan hasil.

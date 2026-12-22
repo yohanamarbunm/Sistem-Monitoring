@@ -468,7 +468,8 @@ const INTENSIFIERS = new Set([
 const DIMINISHERS = new Set(["agak", "sedikit", "relatif", "cukup", "lumayan", "sebagian"]);
 const CLEARANCE_TERMS =
   /\b(?:pelanggaran|kelalaian|malpraktik|malapraktik|pungli|pungutan liar|korupsi|diskriminasi|maladministrasi|kesalahan prosedur|keluhan|komplain|aduan)\b/i;
-const INSTITUTION_REFERENCE = /\b(?:rsup\b|rs\b|adam\s+malik|rumah\s+sakit|rumahsakit)\b/i;
+const TARGET_INSTITUTION = /\b(?:rsup|rs|rumah\s*sakit(?:\s+umum\s+pusat)?)\s*(?:\(rs\)\s*)?(?:h[.\s]+)?adam\s+malik\b|\badam\s+malik\s+medan\b/i;
+const INSTITUTION_REFERENCE = TARGET_INSTITUTION;
 const SPECIFIC_HOSPITAL_TERMS =
   /\b(?:igd|icu|poliklinik|poli|petugas|dokter|perawat|pasien|obat|loket|farmasi|antrean|antrian|pendaftaran|ruang perawatan|tenaga medis|tim medis|instalasi gawat darurat|rawat jalan|rawat inap|rsup|adam malik|rumah sakit|rumahsakit)\b/i;
 const HOSPITAL_TARGET_CONTEXT =
@@ -793,7 +794,9 @@ function scoreSentences(rawText, scale, phraseCounts, uniqueSignals, evidenceIte
     if (hasHospitalTarget) hospitalTargetSentences += 1;
     if (hasDenial) denialCount += 1;
 
-    const matches = collectSentenceMatches(sentence);
+    const otherHospital = /\b(?:rumah sakit lain|(?:rsup|rs|rumah sakit)\s+(?:bunda|siloam|citra|sejahtera|sardjito|harapan kita|sanglah|cipt[o a]|mitra))\b/i.test(sentence);
+    const matches = otherHospital && !TARGET_INSTITUTION.test(sentence) ? [] : collectSentenceMatches(sentence);
+
     if (matches.length === 0) {
       neuSentences += 1;
       continue;
@@ -1141,6 +1144,8 @@ export function classifyNewsTone(article = {}) {
         confidence_tier: "Low",
         confidence_reason: reason,
         institutional_context: false,
+        institution_reference: false,
+        has_unconfirmed_allegation: false,
         sentiment_direction: "none",
         key_evidence: [],
         needs_review: true,
@@ -1257,7 +1262,7 @@ export function classifyNewsTone(article = {}) {
     titleStats.medicalContextSentences +
     summaryStats.medicalContextSentences;
   const hasSpecificHospitalReference = SPECIFIC_HOSPITAL_TERMS.test(combinedText);
-  const hasInstitutionalContext = hasInstitutionReference || hasSpecificHospitalReference;
+  const hasInstitutionalContext = hasInstitutionReference;
   const hasNeutralEvidence =
     (totalNeutralContext > 0 &&
       hasInstitutionalContext &&
@@ -1281,7 +1286,7 @@ export function classifyNewsTone(article = {}) {
     balance >= minBalance
   ) {
     tone = "Negative";
-  } else if (hasNeutralEvidence || (positive >= 0.9 && negative >= 0.9 && balance < minBalance)) {
+  } else if (hasInstitutionalContext && (hasNeutralEvidence || (hasContent && effectiveWordCount >= 12) || (positive >= 0.9 && negative >= 0.9 && balance < minBalance))) {
     tone = "Neutral";
   }
 
@@ -1405,9 +1410,10 @@ export function classifyNewsTone(article = {}) {
           ? "complementary"
           : "conflicting";
 
+  if (!tone && !hasContent) reason = "Isi berita tidak tersedia; judul saja tidak memberikan bukti sentimen yang memadai. Lengkapi isi lalu analisis ulang.";
   const ai_raw_result = {
     classifier: "local_rules_v1",
-    algorithm_version: "v4",
+    algorithm_version: "v5",
     source_mode: sourceMode,
     limited_info: limitedInfo,
     positive_score: Number(positive.toFixed(2)),
@@ -1431,7 +1437,7 @@ export function classifyNewsTone(article = {}) {
   };
 
   return {
-    status: tone ? (needs_review ? "needs_review" : "classified") : "unclassified",
+    status: tone ? (needs_review ? "needs_review" : "classified") : !hasContent ? "no_content" : "unclassified",
     tone,
     confidence_score,
     analisis_isi: extractiveSummary(rawContent),

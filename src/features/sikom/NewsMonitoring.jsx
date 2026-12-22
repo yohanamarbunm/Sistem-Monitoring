@@ -1,3 +1,4 @@
+import { articleNeedsToneAnalysis, hasClassifiedTone, articleNeedsReview, toneStatusLabel, summarizeToneBatch } from "@/lib/tone-analysis";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "@/lib/navigation";
 import { base44 } from "@/api/base44Client";
@@ -133,41 +134,11 @@ function isValidSearchDateRange({ awal, akhir }) {
   return !awal || !akhir || awal <= akhir;
 }
 
-function articleNeedsToneAnalysis(article) {
-  // Jangan ulang proses artikel yang sudah dicoba dan menghasilkan unclassified,
-  // kecuali konten telah diperbarui (ai_raw_result tidak lagi status unclassified)
-  const alreadyAttempted =
-    article?.ai_raw_result?.status === "unclassified" &&
-    article?.ai_raw_result?.classificationAttempted === true;
-  if (alreadyAttempted) return false;
-
-  return (
-    !String(article?.tone || "").trim() &&
-    !String(article?.tone_final || "").trim() &&
-    article?.tone_reviewed !== true
-  );
-}
-
-function hasClassifiedTone(article) {
-  return ["Positive", "Neutral", "Negative"].includes(effectiveTone(article));
-}
-
 function hasAnalyzableText(article) {
   return Boolean(
     String(article?.isi || "").trim() ||
     String(article?.judul || "").trim() ||
     String(article?.ringkasan || article?.summary || article?.deskripsi || "").trim(),
-  );
-}
-
-function articleNeedsReview(article) {
-  if (!article || article.tone_reviewed) return false;
-  const tone = effectiveTone(article);
-  if (!tone) return false;
-  return Boolean(
-    article.ai_raw_result?.needs_review ||
-    article.tone_analysis_status === "needs_review" ||
-    (article.confidence_score != null && article.confidence_score < 60),
   );
 }
 
@@ -540,6 +511,14 @@ export default function NewsMonitoring() {
   const pipelineLock = useRef(false);
   const toneAnalysisLock = useRef(false);
   const apifyRequestRef = useRef(null);
+  useEffect(() => {
+    if (tab !== "tone") return;
+    let cancelled = false;
+    base44.entities.NewsArticle.listAll("-tanggal").then((articles) => {
+      if (!cancelled) setResults(articles);
+    }).catch(() => toast.error("Data analisis tidak dapat dimuat. Coba buka tab Analisis Tone lagi."));
+    return () => { cancelled = true; };
+  }, [tab]);
 
   useEffect(() => {
     const range = getSearchDateRange("30_hari");
@@ -1072,17 +1051,18 @@ export default function NewsMonitoring() {
       const articles = await base44.entities.NewsArticle.listAll("-tanggal");
       const unique = getScopedArticles(articles);
       const batch = unique
-        .filter((article) => articleNeedsToneAnalysis(article) && hasAnalyzableText(article))
+        .filter((article) => articleNeedsToneAnalysis(article))
         .slice(0, 10);
 
       if (batch.length === 0) {
+        setResults(unique);
         const activeUnanalysed = unique.filter(
-          (article) => articleNeedsToneAnalysis(article) && hasAnalyzableText(article),
+          (article) => articleNeedsToneAnalysis(article),
         ).length;
         toast.info(
           activeUnanalysed > 0
             ? "Isi dan judul tidak tersedia untuk dianalisis pada artikel yang tersisa."
-            : "Tidak ada artikel tanpa tone yang memenuhi filter periode dan keyword.",
+            : "Tidak ada kandidat otomatis sesuai filter. Artikel yang sudah dicoba tersedia melalui Analisis ulang.",
         );
         return;
       }
@@ -1108,34 +1088,10 @@ export default function NewsMonitoring() {
         }
         return mergeToneAnalysisResults(source, data.results);
       });
-      const classified = data.results.filter((item) =>
-        ["classified", "needs_review"].includes(item.status),
-      ).length;
-      const needsReview = data.results.filter((item) => item.status === "needs_review").length;
-      const unclassified = data.results.filter((item) => item.status === "unclassified").length;
-      const noContent = data.results.filter((item) => item.status === "no_content").length;
-      const failed = data.results.filter(
-        (item) => item.status === "failed" || item.status === "save_failed",
-      ).length;
-      const skipped = data.results.filter(
-        (item) => item.status === "skipped_existing" || item.status === "skipped_reviewed",
-      ).length;
-      const parts = [];
-      if (classified > 0) parts.push(`${classified} terklasifikasi`);
-      if (needsReview > 0) parts.push(`${needsReview} perlu review`);
-      if (unclassified > 0) parts.push(`${unclassified} unclassified`);
-      if (noContent > 0) parts.push(`${no_content} tanpa isi`);
-      if (failed > 0) parts.push(`${failed} gagal`);
-      if (skipped > 0) parts.push(`${skipped} dilewati`);
-      if (parts.length > 0) {
-        if (failed > 0) {
-          toast.error(parts.join(", "));
-        } else {
-          toast.success(parts.join(", "));
-        }
-      } else if (noContent > 0) {
-        toast.info("Isi dan judul tidak tersedia untuk dianalisis.");
-      }
+      const summary = summarizeToneBatch(data.results, batch.map((a) => a.id));
+      setResults((current) => mergeToneAnalysisResults(current, summary.results));
+      const message = `${summary.classified} terklasifikasi: ${summary.Positive} Positive, ${summary.Negative} Negative, ${summary.Neutral} Neutral; ${summary.needs_review} perlu review; ${summary.unclassified} unclassified; ${summary.no_content} no content; ${summary.failed} failed; ${summary.skipped} skipped`;
+      if (summary.failed) toast.error(message); else toast.success(message);
     } catch (error) {
       toast.error(error?.message || "Klasifikasi tone lokal gagal dijalankan.");
     } finally {
@@ -1159,12 +1115,10 @@ export default function NewsMonitoring() {
     [results, awal, akhir, keywords, mediaIds],
   );
   const activeUnanalysedCount = filteredUniqueResults.filter(
-    (article) => articleNeedsToneAnalysis(article) && hasAnalyzableText(article),
+    (article) => articleNeedsToneAnalysis(article),
   ).length;
-  const totalUnanalysedCount = uniqueResults.filter(
-    (article) => !hasClassifiedTone(article),
-  ).length;
-  const outOfScopeUnanalysedCount = Math.max(0, totalUnanalysedCount - activeUnanalysedCount);
+  const totalUnanalysedCount = filteredUniqueResults.filter((article) => !hasClassifiedTone(article)).length;
+  const outOfScopeUnanalysedCount = uniqueResults.filter((article) => !hasClassifiedTone(article)).length - totalUnanalysedCount;
 
   return (
     <div className="space-y-6">
@@ -1242,16 +1196,30 @@ export default function NewsMonitoring() {
 
       {tab === "tone" && (
         <ToneView
-          results={uniqueResults}
-          toneStats={toneStats}
+          results={filteredUniqueResults}
+          toneStats={filteredUniqueResults.reduce((counts, a) => { const tone = effectiveTone(a); if (tone in counts) counts[tone]++; return counts; }, { Positive: 0, Negative: 0, Neutral: 0 })}
           awal={awal}
           akhir={akhir}
           unanalysedCount={totalUnanalysedCount}
           outOfScopeUnanalysedCount={outOfScopeUnanalysedCount}
-          needsReviewCount={uniqueResults.filter((article) => articleNeedsReview(article)).length}
+          needsReviewCount={filteredUniqueResults.filter((article) => articleNeedsReview(article)).length}
           analysisLoading={toneAnalysisLoading}
           disabled={discoveryLoading || progress.active}
           onClassifyNext={classifyNextHistoricalBatch}
+          onRetry={async (article) => {
+            if (article.tone_reviewed || article.tone_final || hasClassifiedTone(article)) return;
+            if (!window.confirm("Analisis ulang artikel ini menggunakan isi tersimpan dan aturan lokal?")) return;
+            setToneAnalysisLoading(true);
+            try {
+              const response = await base44.functions.invoke("analyzeNewsTone", { article_ids: [article.id], force: true });
+              const data = response?.data || response;
+              if (data?.error || !Array.isArray(data?.results)) throw new Error(data?.error || "Server tidak mengembalikan hasil klasifikasi.");
+              const summary = summarizeToneBatch(data.results, [article.id]);
+              setResults((current) => mergeToneAnalysisResults(current, summary.results));
+              toast.info(summary.results[0].reason || "Analisis selesai.");
+            } catch (error) { toast.error(error.message || "Analisis ulang gagal."); }
+            finally { setToneAnalysisLoading(false); }
+          }}
         />
       )}
 
@@ -2234,6 +2202,7 @@ function ResultsView({ results, mediaSources, searched = false }) {
                       </td>
                       <td className="px-3 py-3">
                         <ToneBadge tone={tone} reviewed={a.tone_reviewed} />
+                        {!tone && <div className="text-xs text-warning">{toneStatusLabel(a)}</div>}
                         {needsReview && (
                           <div className="text-[11px] text-warning">Perlu Review</div>
                         )}
@@ -2365,6 +2334,7 @@ function ToneView({
   analysisLoading,
   disabled,
   onClassifyNext,
+  onRetry,
 }) {
   const dominant = Object.entries(toneStats).sort((a, b) => b[1] - a[1])[0];
   const donutData = [
@@ -2461,6 +2431,19 @@ function ToneView({
           value={formatAngkaID(unanalysedCount)}
         />
       </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Status analisis sesuai filter</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">Belum pernah dianalisis: {results.filter(a => !hasClassifiedTone(a) && !a.ai_raw_result?.classificationAttempted).length} · Siap antrean: {results.filter(articleNeedsToneAnalysis).length} · Unclassified: {results.filter(a => a.ai_raw_result?.status === "unclassified" && !hasClassifiedTone(a)).length} · Konten tidak tersedia: {results.filter(a => a.ai_raw_result?.status === "no_content" && !hasClassifiedTone(a)).length}</p>
+          {results.filter(a => !hasClassifiedTone(a) || articleNeedsReview(a)).map(a => (
+            <div key={a.id} data-testid={`tone-article-${a.id}`} className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+              <div className="min-w-0 flex-1"><p className="font-medium text-sm">{a.judul}</p><p className="text-xs text-warning">{toneStatusLabel(a)}{effectiveTone(a) ? ` · ${effectiveTone(a)}` : ""}</p><p className="text-xs text-muted-foreground">{formatAnalysisReason(a)}</p></div>
+              {!hasClassifiedTone(a) && !a.tone_reviewed && !a.tone_final && <Button variant="outline" size="sm" disabled={analysisLoading || disabled} onClick={() => onRetry(a)}>Analisis ulang</Button>}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>

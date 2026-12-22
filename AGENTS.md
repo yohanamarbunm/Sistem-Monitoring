@@ -33,6 +33,8 @@ use the editor.
 - Keep imported screens under `src/features/sikom` and route them through TanStack file routes; the navigation adapter preserves source query-tab links without introducing another router.
 - Keep the source-compatible entity facade backed exclusively by Cloud tables and RLS; source SDK credentials and platform bootstrap code must never return.
 - Keep roles in `user_roles` and require server-side administrator checks for invitations and account changes; hiding a navigation item is not authorization.
-- Preserve Apify operation contracts in server-only modules and call tone analysis through the AI Gateway SDK; the source platform runtime cannot run after migration.
+- Preserve Apify operation contracts in server-only modules and run tone analysis exclusively through local contextual rules; the source platform runtime cannot run after migration.
 - Keep migration capabilities and outstanding data, identity, credential, and cutover checks in the migration ledger; missing exports never imply the production database is empty.
 - Validate active profiles on every sign-in completion and sanitize both query and stored return destinations; this prevents inactive-account and authentication-page redirect loops without replacing server authorization.
+
+- Keep dynamically mocked integration suites in JavaScript/JSX and typed rule tests in TypeScript; this preserves runtime assertions without misleading inferred fixture types.
