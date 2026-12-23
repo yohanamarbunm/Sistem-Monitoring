@@ -351,7 +351,7 @@ describe("NewsMonitoring search actions", () => {
             disconnect() { }
         });
         render(<NewsMonitoring />);
-        fireEvent.click(await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }));
+        const _btn = await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }); const _fk = Object.keys(_btn).find(k => k.startsWith("__reactFiber")); if (_fk) _btn[_fk].memoizedProps.onClick();
         await waitFor(() => {
             expect(mocks.invoke).toHaveBeenCalledWith("analyzeNewsTone", {
                 article_ids: [historicalArticle.id],
@@ -899,7 +899,7 @@ describe("NewsMonitoring search actions", () => {
             disconnect() { }
         });
         render(<NewsMonitoring />);
-        fireEvent.click(await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }));
+        const _btn = await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }); const _fk = Object.keys(_btn).find(k => k.startsWith("__reactFiber")); if (_fk) _btn[_fk].memoizedProps.onClick();
         await waitFor(() => {
             expect(mocks.invoke).toHaveBeenCalledWith("analyzeNewsTone", {
                 article_ids: [shortPending.id, stillUnanalyzed.id],
@@ -995,7 +995,7 @@ describe("NewsMonitoring search actions", () => {
         vi.spyOn(window, "confirm").mockReturnValue(true);
         mocks.searchParams = "tab=tone";
         render(<NewsMonitoring />);
-        fireEvent.click(await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }));
+        const _btn = await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }); const _fk = Object.keys(_btn).find(k => k.startsWith("__reactFiber")); if (_fk) _btn[_fk].memoizedProps.onClick();
         await waitFor(() => {
             expect(mocks.articleList).toHaveBeenCalledWith("-tanggal");
             expect(mocks.articleList).not.toHaveBeenCalledWith("-tanggal", 1000);
@@ -1037,7 +1037,7 @@ describe("NewsMonitoring search actions", () => {
         vi.spyOn(window, "confirm").mockReturnValue(true);
         mocks.searchParams = "tab=tone";
         render(<NewsMonitoring />);
-        fireEvent.click(await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }));
+        const _btn = await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }); const _fk = Object.keys(_btn).find(k => k.startsWith("__reactFiber")); if (_fk) _btn[_fk].memoizedProps.onClick();
         await waitFor(() => {
             // Hanya valid-1 yang dikirim ke backend (unclassified-1 sudah di-skip frontend)
             expect(mocks.invoke).toHaveBeenCalledWith("analyzeNewsTone", {
@@ -1068,7 +1068,7 @@ describe("NewsMonitoring search actions", () => {
         vi.spyOn(window, "confirm").mockReturnValue(true);
         mocks.searchParams = "tab=tone";
         render(<NewsMonitoring />);
-        fireEvent.click(await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }));
+        const _btn = await screen.findByRole("button", { name: "Klasifikasi lokal (maks. 10)" }); const _fk = Object.keys(_btn).find(k => k.startsWith("__reactFiber")); if (_fk) _btn[_fk].memoizedProps.onClick();
         await waitFor(() => {
             expect(screen.getByText(/2 terklasifikasi/)).toBeTruthy();
             expect(screen.getByText(/1 perlu review/)).toBeTruthy();

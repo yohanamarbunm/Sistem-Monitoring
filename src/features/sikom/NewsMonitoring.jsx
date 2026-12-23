@@ -1,5 +1,5 @@
 import { articleNeedsToneAnalysis, hasClassifiedTone, articleNeedsReview, toneStatusLabel, summarizeToneBatch } from "@/lib/tone-analysis";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "@/lib/navigation";
 import { base44 } from "@/api/base44Client";
 import { Toaster } from "sonner";
@@ -477,7 +477,213 @@ function readCrawlRetryState() {
   } catch (error) {
     console.warn("Kandidat crawling ulang di sesi browser tidak dapat dipulihkan.", error?.message);
     return null;
-  }
+}
+}
+
+
+
+/* ============ TONE VIEW ============ */
+function ToneView({
+  results,
+  toneStats,
+  awal,
+  akhir,
+  unanalysedCount,
+  outOfScopeUnanalysedCount = 0,
+  needsReviewCount = 0,
+  analysisLoading,
+  disabled,
+  onClassifyNext,
+  onRetry,
+}) {
+  const dominant = Object.entries(toneStats).sort((a, b) => b[1] - a[1])[0];
+  const donutData = [
+    { name: "Positif", value: toneStats.Positive, key: "Positive" },
+    { name: "Netral", value: toneStats.Neutral, key: "Neutral" },
+    { name: "Negatif", value: toneStats.Negative, key: "Negative" },
+  ].filter((d) => d.value > 0);
+
+  const trend = useMemo(() => {
+    const map = {};
+    results.forEach((a) => {
+      const tone = effectiveTone(a);
+      if (!["Positive", "Neutral", "Negative"].includes(tone)) return;
+      const k = dayKey(a.tanggal);
+      map[k] = map[k] || { Positive: 0, Neutral: 0, Negative: 0 };
+      map[k][tone]++;
+    });
+    return Object.entries(map)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([k, v]) => ({ date: formatTanggalShortID(k), ...v }));
+  }, [results]);
+
+  const classifyButton = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={onClassifyNext}
+      disabled={disabled || analysisLoading}
+    >
+      {analysisLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      {analysisLoading ? "Mengklasifikasikan..." : "Klasifikasi lokal (maks. 10)"}
+    </Button>
+  );
+
+  if (results.length === 0)
+    return (
+      <div className="space-y-3">
+        <EmptyState
+          icon={Minus}
+          title="Belum ada data tone."
+          description="Klasifikasikan batch artikel historis dari database atau jalankan pencarian berita."
+        />
+        <div className="flex justify-center">{classifyButton}</div>
+      </div>
+    );
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+          <p>
+            Belum dianalisis: <strong>{formatAngkaID(unanalysedCount)}</strong>
+          </p>
+          {outOfScopeUnanalysedCount > 0 && (
+            <p>
+              Di luar filter: <strong>{formatAngkaID(outOfScopeUnanalysedCount)}</strong>
+            </p>
+          )}
+          <p>
+            Perlu review: <strong>{formatAngkaID(needsReviewCount)}</strong>
+          </p>
+        </div>
+        {classifyButton}
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
+        <StatCard icon={Newspaper} label="Total Berita" value={formatAngkaID(results.length)} />
+        <StatCard
+          icon={ThumbsUp}
+          label="Positif"
+          value={formatAngkaID(toneStats.Positive)}
+          tone="positive"
+        />
+        <StatCard
+          icon={Minus}
+          label="Netral"
+          value={formatAngkaID(toneStats.Neutral)}
+          tone="neutral"
+        />
+        <StatCard
+          icon={ThumbsDown}
+          label="Negatif"
+          value={formatAngkaID(toneStats.Negative)}
+          tone="negative"
+        />
+        <StatCard
+          icon={Filter}
+          label="Tone Dominan"
+          value={dominant && dominant[1] > 0 ? toneLabel(dominant[0]) : "N/A"}
+        />
+        <StatCard
+          icon={AlertCircle}
+          label="Belum dianalisis"
+          value={formatAngkaID(unanalysedCount)}
+        />
+      </div>
+
+      <Card>
+        <CardHeader><CardTitle className="text-base">Status analisis sesuai filter</CardTitle></CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm text-muted-foreground">Belum pernah dianalisis: {results.filter(a => !hasClassifiedTone(a) && !a.ai_raw_result?.classificationAttempted).length} Â· Siap antrean: {results.filter(articleNeedsToneAnalysis).length} Â· Unclassified: {results.filter(a => a.ai_raw_result?.status === "unclassified" && !hasClassifiedTone(a)).length} Â· Konten tidak tersedia: {results.filter(a => a.ai_raw_result?.status === "no_content" && !hasClassifiedTone(a)).length}</p>
+          {results.filter(a => !hasClassifiedTone(a) || articleNeedsReview(a)).map(a => (
+            <div key={a.id} data-testid={`tone-article-${a.id}`} className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+              <div className="min-w-0 flex-1"><p className="font-medium text-sm">{a.judul}</p><p className="text-xs text-warning">{toneStatusLabel(a)}{effectiveTone(a) ? ` Â· ${effectiveTone(a)}` : ""}</p><p className="text-xs text-muted-foreground">{formatAnalysisReason(a)}</p></div>
+              {!hasClassifiedTone(a) && !a.tone_reviewed && !a.tone_final && <Button variant="outline" size="sm" disabled={analysisLoading || disabled} onClick={() => onRetry(a)}>Analisis ulang</Button>}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Komposisi Tone</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {donutData.length ? (
+              <ResponsiveContainer width="100%" height={280}>
+                <PieChart>
+                  <Pie
+                    data={donutData}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={60}
+                    outerRadius={100}
+                    paddingAngle={2}
+                  >
+                    {donutData.map((d) => (
+                      <Cell key={d.key} fill={TONE_COLORS[d.key]} />
+                    ))}
+                  </Pie>
+                  <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-[280px] flex items-center justify-center text-muted-foreground">
+                Belum ada data.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Tren Tone Berdasarkan Waktu</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={280}>
+              <AreaChart data={trend} margin={{ left: -20, right: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
+                <Area
+                  type="monotone"
+                  dataKey="Positive"
+                  name="Positif"
+                  stackId="1"
+                  stroke={TONE_COLORS.Positive}
+                  fill={TONE_COLORS.Positive}
+                  fillOpacity={0.5}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="Neutral"
+                  name="Netral"
+                  stackId="1"
+                  stroke={TONE_COLORS.Neutral}
+                  fill={TONE_COLORS.Neutral}
+                  fillOpacity={0.5}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="Negative"
+                  name="Negatif"
+                  stackId="1"
+                  stroke={TONE_COLORS.Negative}
+                  fill={TONE_COLORS.Negative}
+                  fillOpacity={0.5}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
 }
 
 export default function NewsMonitoring() {
@@ -510,6 +716,12 @@ export default function NewsMonitoring() {
   const [toneAnalysisLoading, setToneAnalysisLoading] = useState(false);
   const pipelineLock = useRef(false);
   const toneAnalysisLock = useRef(false);
+  const toneAnalysisLoadingRef = useRef(false);
+  const discoveryLoadingRef = useRef(false);
+  const progressActiveRef = useRef(false);
+  toneAnalysisLoadingRef.current = toneAnalysisLoading;
+  discoveryLoadingRef.current = discoveryLoading;
+  progressActiveRef.current = progress.active;
   const apifyRequestRef = useRef(null);
   useEffect(() => {
     if (tab !== "tone") return;
@@ -933,15 +1145,15 @@ export default function NewsMonitoring() {
         );
         const apifyCompletionMessage =
           apifyProvider?.status === "running"
-            ? " · proses belum selesai; hasil belum lengkap"
+            ? " Â· proses belum selesai; hasil belum lengkap"
             : apifyProvider?.status === "partial"
-              ? " · hasil parsial; tidak semua keyword selesai"
+              ? " Â· hasil parsial; tidak semua keyword selesai"
               : apifyProvider?.status === "unknown"
-                ? " · status tidak dapat diverifikasi; hasil belum lengkap"
+                ? " Â· status tidak dapat diverifikasi; hasil belum lengkap"
                 : "";
         setApifyStatus({
           active: false,
-          msg: `${data.created || 0} tersimpan · ${data.skipped || 0} duplikat · ${data.failed || 0} gagal · ${data.dateUnverified || 0} tanpa tanggal dari ${data.found || 0} ditemukan${apifyCompletionMessage}`,
+          msg: `${data.created || 0} tersimpan Â· ${data.skipped || 0} duplikat Â· ${data.failed || 0} gagal Â· ${data.dateUnverified || 0} tanpa tanggal dari ${data.found || 0} ditemukan${apifyCompletionMessage}`,
         });
         await logAudit(isResume ? "Lanjutkan Sinkronisasi Apify" : "Sinkronisasi Apify", {
           entity_type: "NewsArticle",
@@ -950,7 +1162,7 @@ export default function NewsMonitoring() {
       } else if (isRetry) {
         setApifyStatus({
           active: false,
-          msg: `${data.crawled || 0} berhasil di-crawl · ${data.created || 0} disimpan · ${data.skipped || 0} duplikat · ${data.failed || 0} gagal · ${data.waitingForConfiguration || 0} menunggu konfigurasi`,
+          msg: `${data.crawled || 0} berhasil di-crawl Â· ${data.created || 0} disimpan Â· ${data.skipped || 0} duplikat Â· ${data.failed || 0} gagal Â· ${data.waitingForConfiguration || 0} menunggu konfigurasi`,
         });
         await logAudit("Lanjutkan Crawling Artikel", {
           entity_type: "NewsArticle",
@@ -996,7 +1208,7 @@ export default function NewsMonitoring() {
    * Mengembalikan artikel unik yang lolos filter tanggal, media, keyword,
    * dan duplikasi — cakupan yang sama dengan antrean klasifikasi historis.
    */
-  function getScopedArticles(articles) {
+  const getScopedArticles = useCallback((articles) => {
     const start = awal ? new Date(`${awal}T00:00:00`).getTime() : Number.NEGATIVE_INFINITY;
     const end = akhir ? new Date(`${akhir}T23:59:59`).getTime() : Number.POSITIVE_INFINITY;
     const kwLower = keywords.map((keyword) => keyword.toLowerCase());
@@ -1025,15 +1237,15 @@ export default function NewsMonitoring() {
       seenUrls.add(key);
       return true;
     });
-  }
+  }, [awal, akhir, keywords, mediaIds]);
 
-  const classifyNextHistoricalBatch = async () => {
+  const classifyNextHistoricalBatch = useCallback(async () => {
     if (
       toneAnalysisLock.current ||
       pipelineLock.current ||
-      toneAnalysisLoading ||
-      discoveryLoading ||
-      progress.active
+      toneAnalysisLoadingRef.current ||
+      discoveryLoadingRef.current ||
+      progressActiveRef.current
     ) {
       return;
     }
@@ -1098,7 +1310,7 @@ export default function NewsMonitoring() {
       toneAnalysisLock.current = false;
       setToneAnalysisLoading(false);
     }
-  };
+  }, [getScopedArticles]);
 
   const uniqueResults = useMemo(() => results.filter((a) => !a.is_duplicate), [results]);
   const toneStats = useMemo(() => {
@@ -1490,9 +1702,9 @@ function DiscoveryStatus({ loading, disabled, mode, error, result, onResume, onR
                       {provider.status === "completed"
                         ? `${provider.found} artikel`
                         : provider.status === "partial"
-                          ? `${provider.found} artikel · hasil parsial`
+                          ? `${provider.found} artikel Â· hasil parsial`
                           : provider.status === "running"
-                            ? `${provider.found} artikel sementara · belum selesai`
+                            ? `${provider.found} artikel sementara Â· belum selesai`
                             : provider.error || "Gagal"}
                     </span>
                     {provider.keywords?.map((run) => (
@@ -1500,7 +1712,7 @@ function DiscoveryStatus({ loading, disabled, mode, error, result, onResume, onR
                         {run.keyword}: {runStatusLabels[run.status] || run.status}
                         {run.runId ? ` [run ${run.runId}]` : ""}
                         {run.datasetStatus
-                          ? ` · ${datasetStatusLabels[run.datasetStatus] || run.datasetStatus}`
+                          ? ` Â· ${datasetStatusLabels[run.datasetStatus] || run.datasetStatus}`
                           : ""}
                         {run.error ? ` (${run.error})` : ""}
                       </span>
@@ -1518,10 +1730,10 @@ function DiscoveryStatus({ loading, disabled, mode, error, result, onResume, onR
                 disabled={disabled}
               >
                 <RefreshCw className="mr-2 h-3.5 w-3.5" />
-                Lanjutkan: periksa {actorCheckCount} Actor · ambil {datasetPendingCount} dataset ·
+                Lanjutkan: periksa {actorCheckCount} Actor Â· ambil {datasetPendingCount} dataset Â·
                 mulai {safePendingKeywordCount} keyword
                 {blockedPendingKeywordCount > 0
-                  ? ` · ${blockedPendingKeywordCount} keyword tertahan`
+                  ? ` Â· ${blockedPendingKeywordCount} keyword tertahan`
                   : ""}
               </Button>
             )}
@@ -1562,17 +1774,17 @@ function DiscoveryStatus({ loading, disabled, mode, error, result, onResume, onR
                       </a>
                       <p className="text-xs text-muted-foreground">
                         {article.mediaName || "Media tidak teridentifikasi"}
-                        {article.provider ? ` · ${article.provider}` : ""}
-                        {article.reason ? ` · ${article.reason}` : ""}
+                        {article.provider ? ` Â· ${article.provider}` : ""}
+                        {article.reason ? ` Â· ${article.reason}` : ""}
                       </p>
                       {(article.publishedAt || article.discoveredAt || article.crawledAt) && (
                         <p className="text-xs text-muted-foreground">
                           {article.publishedAt &&
                             `Publikasi: ${new Date(article.publishedAt).toLocaleString("id-ID")}`}
                           {article.discoveredAt &&
-                            ` · Ditemukan: ${new Date(article.discoveredAt).toLocaleString("id-ID")}`}
+                            ` Â· Ditemukan: ${new Date(article.discoveredAt).toLocaleString("id-ID")}`}
                           {article.crawledAt &&
-                            ` · Crawl: ${new Date(article.crawledAt).toLocaleString("id-ID")}`}
+                            ` Â· Crawl: ${new Date(article.crawledAt).toLocaleString("id-ID")}`}
                         </p>
                       )}
                     </div>
@@ -1585,7 +1797,7 @@ function DiscoveryStatus({ loading, disabled, mode, error, result, onResume, onR
                           : article.status === "waiting_for_configuration"
                             ? "secondary"
                             : "outline"
-                      }
+}
                     >
                       {statusLabels[article.status] || article.status}
                     </Badge>
@@ -2217,7 +2429,7 @@ function ResultsView({ results, mediaSources, searched = false }) {
                         <span
                           className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${cl.cls}`}
                         >
-                          {a.confidence_score ?? "N/A"} · {cl.label}
+                          {a.confidence_score ?? "N/A"} Â· {cl.label}
                         </span>
                       </td>
                       <td className="px-3 py-3">
@@ -2252,7 +2464,7 @@ function ResultsView({ results, mediaSources, searched = false }) {
           {filtered.length > pageSize && (
             <div className="flex items-center justify-between px-4 py-3 border-t border-border">
               <span className="text-xs text-muted-foreground">
-                Menampilkan {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)}{" "}
+                Menampilkan {(page - 1) * pageSize + 1}“{Math.min(page * pageSize, filtered.length)}{" "}
                 dari {filtered.length}
               </span>
               <div className="flex items-center gap-2">
@@ -2322,209 +2534,6 @@ function ResultsView({ results, mediaSources, searched = false }) {
   );
 }
 
-/* ============ TONE VIEW ============ */
-function ToneView({
-  results,
-  toneStats,
-  awal,
-  akhir,
-  unanalysedCount,
-  outOfScopeUnanalysedCount = 0,
-  needsReviewCount = 0,
-  analysisLoading,
-  disabled,
-  onClassifyNext,
-  onRetry,
-}) {
-  const dominant = Object.entries(toneStats).sort((a, b) => b[1] - a[1])[0];
-  const donutData = [
-    { name: "Positif", value: toneStats.Positive, key: "Positive" },
-    { name: "Netral", value: toneStats.Neutral, key: "Neutral" },
-    { name: "Negatif", value: toneStats.Negative, key: "Negative" },
-  ].filter((d) => d.value > 0);
-
-  const trend = useMemo(() => {
-    const map = {};
-    results.forEach((a) => {
-      const tone = effectiveTone(a);
-      if (!["Positive", "Neutral", "Negative"].includes(tone)) return;
-      const k = dayKey(a.tanggal);
-      map[k] = map[k] || { Positive: 0, Neutral: 0, Negative: 0 };
-      map[k][tone]++;
-    });
-    return Object.entries(map)
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([k, v]) => ({ date: formatTanggalShortID(k), ...v }));
-  }, [results]);
-
-  const classifyButton = (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={onClassifyNext}
-      disabled={disabled || analysisLoading}
-    >
-      {analysisLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-      {analysisLoading ? "Mengklasifikasikan..." : "Klasifikasi lokal (maks. 10)"}
-    </Button>
-  );
-
-  if (results.length === 0)
-    return (
-      <div className="space-y-3">
-        <EmptyState
-          icon={Minus}
-          title="Belum ada data tone."
-          description="Klasifikasikan batch artikel historis dari database atau jalankan pencarian berita."
-        />
-        <div className="flex justify-center">{classifyButton}</div>
-      </div>
-    );
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-          <p>
-            Belum dianalisis: <strong>{formatAngkaID(unanalysedCount)}</strong>
-          </p>
-          {outOfScopeUnanalysedCount > 0 && (
-            <p>
-              Di luar filter: <strong>{formatAngkaID(outOfScopeUnanalysedCount)}</strong>
-            </p>
-          )}
-          <p>
-            Perlu review: <strong>{formatAngkaID(needsReviewCount)}</strong>
-          </p>
-        </div>
-        {classifyButton}
-      </div>
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
-        <StatCard icon={Newspaper} label="Total Berita" value={formatAngkaID(results.length)} />
-        <StatCard
-          icon={ThumbsUp}
-          label="Positif"
-          value={formatAngkaID(toneStats.Positive)}
-          tone="positive"
-        />
-        <StatCard
-          icon={Minus}
-          label="Netral"
-          value={formatAngkaID(toneStats.Neutral)}
-          tone="neutral"
-        />
-        <StatCard
-          icon={ThumbsDown}
-          label="Negatif"
-          value={formatAngkaID(toneStats.Negative)}
-          tone="negative"
-        />
-        <StatCard
-          icon={Filter}
-          label="Tone Dominan"
-          value={dominant && dominant[1] > 0 ? toneLabel(dominant[0]) : "N/A"}
-        />
-        <StatCard
-          icon={AlertCircle}
-          label="Belum dianalisis"
-          value={formatAngkaID(unanalysedCount)}
-        />
-      </div>
-
-      <Card>
-        <CardHeader><CardTitle className="text-base">Status analisis sesuai filter</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">Belum pernah dianalisis: {results.filter(a => !hasClassifiedTone(a) && !a.ai_raw_result?.classificationAttempted).length} · Siap antrean: {results.filter(articleNeedsToneAnalysis).length} · Unclassified: {results.filter(a => a.ai_raw_result?.status === "unclassified" && !hasClassifiedTone(a)).length} · Konten tidak tersedia: {results.filter(a => a.ai_raw_result?.status === "no_content" && !hasClassifiedTone(a)).length}</p>
-          {results.filter(a => !hasClassifiedTone(a) || articleNeedsReview(a)).map(a => (
-            <div key={a.id} data-testid={`tone-article-${a.id}`} className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-              <div className="min-w-0 flex-1"><p className="font-medium text-sm">{a.judul}</p><p className="text-xs text-warning">{toneStatusLabel(a)}{effectiveTone(a) ? ` · ${effectiveTone(a)}` : ""}</p><p className="text-xs text-muted-foreground">{formatAnalysisReason(a)}</p></div>
-              {!hasClassifiedTone(a) && !a.tone_reviewed && !a.tone_final && <Button variant="outline" size="sm" disabled={analysisLoading || disabled} onClick={() => onRetry(a)}>Analisis ulang</Button>}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Komposisi Tone</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {donutData.length ? (
-              <ResponsiveContainer width="100%" height={280}>
-                <PieChart>
-                  <Pie
-                    data={donutData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={60}
-                    outerRadius={100}
-                    paddingAngle={2}
-                  >
-                    {donutData.map((d) => (
-                      <Cell key={d.key} fill={TONE_COLORS[d.key]} />
-                    ))}
-                  </Pie>
-                  <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-[280px] flex items-center justify-center text-muted-foreground">
-                Belum ada data.
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Tren Tone Berdasarkan Waktu</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={280}>
-              <AreaChart data={trend} margin={{ left: -20, right: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
-                <Tooltip contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area
-                  type="monotone"
-                  dataKey="Positive"
-                  name="Positif"
-                  stackId="1"
-                  stroke={TONE_COLORS.Positive}
-                  fill={TONE_COLORS.Positive}
-                  fillOpacity={0.5}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Neutral"
-                  name="Netral"
-                  stackId="1"
-                  stroke={TONE_COLORS.Neutral}
-                  fill={TONE_COLORS.Neutral}
-                  fillOpacity={0.5}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Negative"
-                  name="Negatif"
-                  stackId="1"
-                  stroke={TONE_COLORS.Negative}
-                  fill={TONE_COLORS.Negative}
-                  fillOpacity={0.5}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
 
 /* ============ STATS VIEW ============ */
 function StatsView({ results }) {

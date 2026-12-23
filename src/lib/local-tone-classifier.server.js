@@ -471,7 +471,7 @@ const CLEARANCE_TERMS =
 const TARGET_INSTITUTION = /\b(?:rsup|rs|rumah\s*sakit(?:\s+umum\s+pusat)?)\s*(?:\(rs\)\s*)?(?:h[.\s]+)?adam\s+malik\b|\badam\s+malik\s+medan\b/i;
 const INSTITUTION_REFERENCE = TARGET_INSTITUTION;
 const SPECIFIC_HOSPITAL_TERMS =
-  /\b(?:igd|icu|poliklinik|poli|petugas|dokter|perawat|pasien|obat|loket|farmasi|antrean|antrian|pendaftaran|ruang perawatan|tenaga medis|tim medis|instalasi gawat darurat|rawat jalan|rawat inap|rsup|adam malik|rumah sakit|rumahsakit)\b/i;
+  /\b(?:igd|icu|poliklinik|poli|petugas|dokter|perawat|pasien|obat|loket|farmasi|antrean|antrian|pendaftaran|ruang perawatan|tenaga medis|tim medis|instalasi gawat darurat|rawat jalan|rawat inap|rsup|rs|adam malik|rumah sakit|rumahsakit)\b/i;
 const HOSPITAL_TARGET_CONTEXT =
   /\b(?:rsup|adam malik|rumah sakit|rumahsakit|manajemen|direktur|pihak rs|pelayanan|layanan|fasilitas|instalasi|igd|icu|poliklinik|poli|tenaga medis|tim medis|dokter|perawat|petugas|loket|antrean|antrian|farmasi|kinerja)\b/i;
 const HEALTH_CONTEXT =
@@ -1262,7 +1262,11 @@ export function classifyNewsTone(article = {}) {
     titleStats.medicalContextSentences +
     summaryStats.medicalContextSentences;
   const hasSpecificHospitalReference = SPECIFIC_HOSPITAL_TERMS.test(combinedText);
-  const hasInstitutionalContext = hasInstitutionReference;
+  const hasInstitutionalContext =
+  hasInstitutionReference ||
+  /\b(?:igd|icu|poliklinik|poli|petugas|dokter|perawat|pasien|obat|loket|farmasi|antrean|antrian|pendaftaran|ruang perawatan|tenaga medis|tim medis|instalasi gawat darurat|rawat jalan|rawat inap|rsup|rs|rumah sakit|rumahsakit)\b/i.test(
+    combinedText,
+  );
   const hasNeutralEvidence =
     (totalNeutralContext > 0 &&
       hasInstitutionalContext &&
